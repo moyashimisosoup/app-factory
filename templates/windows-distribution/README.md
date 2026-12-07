@@ -13,3 +13,8 @@ Copy the profile into a new app only after review. The plan prints three separat
 python scripts/windows_dist.py inspect profile.json manifest.json sample-desktop-update.zip --current-version 0.1.0
 ```
 Manifest keys: schema_version=1, app_id, architecture, channel, version (must match profile), filename (ZIP basename), size (bytes), sha256 (lowercase hex). Hash/CRC do not authenticate origin. No signing or installation authorization, no extraction/execution, no live API. Prototype restricts archive filenames to a conservative ASCII subset, max 512 MiB compressed/1 GiB expanded, x64 only, fixed local logical roots. It does not prove PE validity, filesystem race safety, actual rollback or actual installer behavior. The real adapter must verify publisher/signed manifest and revalidate immutable bytes before staging; legacy updater formats remain untouched.
+
+## 初期化・試験
+- python scripts/render_windows_profile.py templates/windows-distribution/app-dist.example.json <new-output-dir> : 独立した設定・配布計画・検収表を生成。既存ファイルを変更しない。
+- python -m unittest discover -s scripts -p "test_windows*.py" -v : 配布契約・隔離した更新状態・生成器のオフライン検査。
+- Hosted Windows CI: 架空EXEをコンパイルし、Inno評価用Setup、HKCU、リンク、削除・データ保全を確認。別試験で自作のA/B/C架空EXEのみを使って切替・復旧・失敗時の旧版保持を確認する。署名・実配布・実アプリの移行ではない。

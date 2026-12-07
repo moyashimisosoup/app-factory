@@ -50,3 +50,6 @@
 ## Windowsデスクトップ配布プロファイル（設計提案・未採用）
 
 Windowsアプリでは、Webスターターの代わりにInstaller/Updater/CIの共通基盤を採用する案を検討する。[共通配布仕様](WINDOWS_DISTRIBUTION_STANDARD.md)・[Distribution Kit設計](WINDOWS_DISTRIBUTION_KIT.md)を参照。Draftの間は自動適用しない。既存アプリ、署名契約、ライセンス、公開の変更には別途承認が必要。
+
+## Windowsデスクトップ初期化（共有基盤候補・採用前）
+Windowsアプリでは初回インストーラー、アプリ内更新、データ保護付き削除、配布CIを初期ロードマップに含める。共通プロファイル生成: python scripts/render_windows_profile.py <profile.json> <new-output-dir>。既存Repoへの書込みは行わない。生成された app-dist.json / distribution-plan.json / DISTRIBUTION.md をレビューし、個別Repoに承認範囲で追加する。固定GUID・既存データパス・更新契約を保全し、キットの採用commitを記録。現候補は架空試験用、実アプリの導入・署名・ライセンス確認は別工程。[共有キット](WINDOWS_DISTRIBUTION_KIT.md)。

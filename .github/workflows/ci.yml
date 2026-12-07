@@ -72,3 +72,6 @@ jobs:
       - name: Build and verify synthetic installer (evaluation only)
         shell: pwsh
         run: ./scripts/verify_windows_fixture.ps1
+
+      - name: Verify compiled synthetic A-to-B and rollback
+        run: python scripts/verify_windows_update_fixture.py
