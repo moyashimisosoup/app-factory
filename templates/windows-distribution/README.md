@@ -18,3 +18,6 @@ Manifest keys: schema_version=1, app_id, architecture, channel, version (must ma
 - python scripts/render_windows_profile.py templates/windows-distribution/app-dist.example.json <new-output-dir> : 独立した設定・配布計画・検収表を生成。既存ファイルを変更しない。
 - python -m unittest discover -s scripts -p "test_windows*.py" -v : 配布契約・隔離した更新状態・生成器のオフライン検査。
 - Hosted Windows CI: 架空EXEをコンパイルし、Inno評価用Setup、HKCU、リンク、削除・データ保全を確認。別試験で自作のA/B/C架空EXEのみを使って切替・復旧・失敗時の旧版保持を確認する。署名・実配布・実アプリの移行ではない。
+
+## 更新ZIPの共通生成器（unsigned-previewのみ）
+ビルド済み成果物ディレクトリと、同梱してよい相対ファイル名のJSON配列を明示する。例: ["Sample.exe","assets/icon.txt"]。python scripts/build_windows_package.py <profile.json> <build-root> <allowlist.json> <new-output-dir>。出力は既存ディレクトリやビルドツリー内を拒否。指定外のファイルを探索して取り込まない。秘密・個人データがないことを別途レビューする（禁止名検査で全ての秘密を判別できるわけではない）。成果物は app-id-update.zip と manifest.json。既存inspectと同じ検証を行う。ハッシュは真正性を証明せず、署名・正式配布・インストールを許可しない。既存アプリの更新形式は移行承認まで維持する。
