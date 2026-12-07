@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "kit_version": "0.1.0-prototype",
+  "app_id": "sample-desktop",
+  "display_name": "架空デスクトップ",
+  "publisher": "Example Publisher",
+  "installer_guid": "a8727783-3a5f-44fc-9d4f-7e832fb3c761",
+  "exe": "Sample.exe",
+  "architecture": "x64",
+  "version": "0.2.0",
+  "channel": "preview",
+  "desktop_default": true,
+  "startup_default": false,
+  "update_adapter": "offline-fixture",
+  "distribution_source": "offline",
+  "signing_policy": "unsigned-preview",
+  "data_schema": 1,
+  "rollback_policy": "compatible"
+}

@@ -1,7 +1,7 @@
 # Windows Distribution Kit（仮称） v0.1 設計提案
 目的：Windowsデスクトップとして採用するアプリは原則Installer + Updater + CIを標準開発タスクとし、配布仕様だけでなく再利用できる実装を育てる。Webアプリには不要。例外（portableのみ、完全offline、Store等）は理由と承認を記録。既存アプリを無断変更しない。
 
-## 構成案（まだ実装していない）
+## 構成案（契約試作のみ実装、installer/updater未完成）
 - Installer Kit: 日本語Inno Setup template候補・安全なpath/ownership関数・アプリ個別設定からの生成。NSIS adapterも評価。ライセンス確定が採用ゲート。
 - Updater Kit: 共通更新契約、署名/manifest検証、ダウンロード・stage・切替・health check・旧版保持・復旧。アプリのUIやデータschemaはadapter。新規では既存OSSの利用を優先、独自coreは不足要件のみ。各アプリ同梱のバージョン固定部品（常駐全アプリ管理サービスにはしない）。初期段階は既存updaterをそのままadapter化。自動確認、適用時確認、ネット禁止モードを区別。
 - Signing Kit: unsigned-preview、OSS署名、private署名のpolicy。共通の検査とprovider adapterのみ、秘密は各repo/所有者の保護環境に分離。provider・費用・ライセンスは別途承認。
@@ -25,3 +25,8 @@ app_id（内部安定ID）、display_name、publisher、installer_guid、exe、a
 ## 実装ロードマップ・採用ゲート
 M0 設計レビュー（本PR）→ M1 KOMU DESK実機・旧版→新版/失敗復旧・non-admin、installer tool条件確認 → M2 設定schema/installer template/共通検査を架空最小アプリで試作（署名なし、公開なし）→ M3 既存updater adapterと署名付き更新契約、actual A→B、rollback → M4 第二の既存アプリ（PDF Works候補）の特性を調査して明示承認のもと導入 → M5 2アプリの検収後に共通版を固定、App FactoryのWindows profile導入ルールをmain採用、Basic連携はライセンス確定後 → M6 署名provider審査・契約・実署名・正式配布（各別承認）。
 完了条件：各アプリのcommit/CI/asset/実機/残課題を独立記録。プレビューと正式配布を区別。ライセンス・署名・公開は未承認のまま自動実行しない。新Repo作成はApp Factory申請と追加承認が必要。
+
+## M2先行試作（2026-12-08）
+- [架空設定と実行方法](../templates/windows-distribution/README.md)、[検証CLI](../scripts/windows_dist.py)、[テスト](../scripts/test_windows_dist.py)。schema v1を厳格検証、安定ID/GUID、数値版、per-userの分離領域、起動/登録識別子、配布ゲートを読み取り専用で生成。アプリごとのGUID一意性は採用時に照合。
+- 更新ZIPの契約をオフラインで検証。app/version/channel/arch、hash/size、降格、CRC、パストラバーサル・Windows予約名・大文字小文字衝突・リンク・容量を検査。結果はintegrity-only、authenticity_verified=false、installation_authorized=false。実ファイル抽出や起動はなし。署名付き配布や旧版復旧を実装したとは扱わない。
+- Windows CIを追加。架空fixtureのみで既存Factoryの作成フローには触れない。実インストーラー生成はツール条件確認、実アップデートはM3 adapter検証の後。APP-034の既存形式は変更しない。

@@ -53,3 +53,18 @@ jobs:
           grep -q "github.event.issue.user.login == 'moyashimisosoup'" .github/workflows/create-repo.yml
           grep -q 'APP_FACTORY_REPO_CREATOR' .github/workflows/create-repo.yml
           echo "No live repository creation was attempted."
+
+  windows-distribution-contract:
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify offline distribution contract on Windows
+        run: python -m unittest discover -s scripts -p "test_windows_dist.py" -v
+      - name: Render fictional Windows distribution plan (no install)
+        run: python scripts/windows_dist.py plan templates/windows-distribution/app-dist.example.json
