@@ -46,3 +46,7 @@
 - [ ] ブラウザ／スマホ実機検証（別途）
 
 すべてを同時に完了扱いしない。
+
+## Windowsデスクトップ配布プロファイル（設計提案・未採用）
+
+Windowsアプリでは、Webスターターの代わりにInstaller/Updater/CIの共通基盤を採用する案を検討する。[共通配布仕様](WINDOWS_DISTRIBUTION_STANDARD.md)・[Distribution Kit設計](WINDOWS_DISTRIBUTION_KIT.md)を参照。Draftの間は自動適用しない。既存アプリ、署名契約、ライセンス、公開の変更には別途承認が必要。
