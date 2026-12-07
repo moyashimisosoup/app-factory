@@ -20,7 +20,13 @@ class DistributionTests(unittest.TestCase):
     def pack(self, entries=None):
         with zipfile.ZipFile(self.archive, "w", compression=zipfile.ZIP_DEFLATED) as z:
             for path, data in entries if entries is not None else [("Sample.exe", b"fictional-not-executable"), ("assets/icon.txt", b"fixture")]:
-                z.writestr(path, data)
+                # Preserve literal unsafe archive names even on Windows, where ZipInfo normalizes separators.
+                if isinstance(path, str) and "\\" in path:
+                    entry = zipfile.ZipInfo(path)
+                    entry.filename = path
+                    z.writestr(entry, data)
+                else:
+                    z.writestr(path, data)
         raw = self.archive.read_bytes()
         return dict(schema_version=1, app_id=self.p["app_id"], architecture="x64",
                     channel="preview", version=self.p["version"], filename=self.archive.name,
@@ -36,7 +42,7 @@ class DistributionTests(unittest.TestCase):
         self.assertEqual(result["status"], "prototype-only")
 
     def test_profile_rejects(self):
-        for key, bad in [("app_id","../other"),("app_id","a/b"),("exe","CON.exe"),
+        for key, bad in [("app_id","../other"),("app_id","a/b"),("app_id","com1"),("exe","CON.exe"),
                          ("exe","../a.exe"),("exe","a.exe "),("architecture","arm64"),
                          ("installer_guid","bad"),("version","0.2.0-preview"),
                          ("version","65536.1.1"),("startup_default",True),
@@ -85,7 +91,7 @@ class DistributionTests(unittest.TestCase):
 
     def test_unsafe_paths(self):
         for name in ("../outside","/abs","C:/bad","a\\b","a/../b","a//b","a/CON.txt",
-                     "a/NUL","a/hi.txt.","a/hi.txt ","a/file:stream","a/\u65e5.txt"):
+                     "a/NUL","a/CON .txt","a/hi.txt.","a/hi.txt ","a/file:stream","a/\u65e5.txt"):
             with self.subTest(name=name), self.assertRaises(w.ValidationError):
                 self.inspect(self.pack([("Sample.exe",b"fake"),(name,b"bad")]))
 

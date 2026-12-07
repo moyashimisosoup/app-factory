@@ -60,7 +60,7 @@ def strict(d, fields):
 
 def safe_component(s):
     need(isinstance(s, str) and NAME.fullmatch(s) is not None, "Unsafe Windows filename.")
-    need(not s.endswith((" ", ".")) and s.split(".")[0].upper() not in RESERVED, "Reserved Windows filename.")
+    need(not s.endswith((" ", ".")) and s.split(".")[0].rstrip(" ").upper() not in RESERVED, "Reserved Windows filename.")
     return s
 
 def version(s):
@@ -73,6 +73,7 @@ def validate_profile(p):
     strict(p, PROFILE_KEYS)
     need(p["kit_version"] == KIT_VERSION, "Kit version mismatch.")
     need(isinstance(p["app_id"], str) and SLUG.fullmatch(p["app_id"]) is not None, "Invalid app ID.")
+    safe_component(p["app_id"])
     for k in ("display_name", "publisher"):
         s = p[k]
         need(isinstance(s, str) and 1 <= len(s.strip()) <= 80 and s == s.strip()
