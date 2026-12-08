@@ -116,3 +116,7 @@ jobs:
           "AF_FROZEN_WORKER=$out/dist/af-update-worker.exe" >> $env:GITHUB_ENV
       - name: Verify installed launcher, frozen worker and first-install bootstrap
         run: python scripts/verify_windows_installed_worker.py
+
+      - name: Verify detached manifest signature and negative trust cases
+        shell: pwsh
+        run: ./scripts/verify_windows_manifest_fixture.ps1

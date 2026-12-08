@@ -39,6 +39,7 @@ class RestrictedRedirect(HTTPRedirectHandler):
     max_repeats=2
     def __init__(self,hosts): self.hosts=hosts
     def redirect_request(self,req,fp,code,msg,headers,newurl):
+        w.need(self.hosts!=API_HOSTS,"API redirects are refused; review repository identity.")
         guard(newurl,self.hosts)
         return super().redirect_request(req,fp,code,msg,headers,newurl)
 

@@ -21,3 +21,5 @@ Manifest keys: schema_version=1, app_id, architecture, channel, version (must ma
 
 ## 更新ZIPの共通生成器（unsigned-previewのみ）
 ビルド済み成果物ディレクトリと、同梱してよい相対ファイル名のJSON配列を明示する。例: ["Sample.exe","assets/icon.txt"]。python scripts/build_windows_package.py <profile.json> <build-root> <allowlist.json> <new-output-dir>。出力は既存ディレクトリやビルドツリー内を拒否。指定外のファイルを探索して取り込まない。秘密・個人データがないことを別途レビューする（禁止名検査で全ての秘密を判別できるわけではない）。成果物は app-id-update.zip と manifest.json。既存inspectと同じ検証を行う。ハッシュは真正性を証明せず、署名・正式配布・インストールを許可しない。既存アプリの更新形式は移行承認まで維持する。
+
+For a complete evaluation lifecycle and per-app adoption, see [WINDOWS_KIT_ACCEPTANCE.md](../../docs/WINDOWS_KIT_ACCEPTANCE.md). The kit includes source and CI fixtures; no released Setup or signed production binary is distributed here.

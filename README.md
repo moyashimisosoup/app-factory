@@ -106,3 +106,6 @@ GitHub Actionsの **App Factory CI** と **App Factory offline readiness tests**
 
 - [App Factory起源と運用計画](https://github.com/moyashimisosoup/session-deck/blob/main/docs/APP_FACTORY_LAUNCH_PLAN.md)（この公開Repoへ移植する以前のPrivate受付案を含むため、**現在は本READMEの公開受付規則を優先**）
 - [Session Deck全体台帳](https://github.com/moyashimisosoup/session-deck/blob/main/docs/APP_PORTFOLIO.md)
+
+## Windowsデスクトップ共有配布基盤（評価キット）
+Windows採用アプリは、初回Setup・更新・復旧・データ保護付きアンインストール・配布CIを共通の必須開発タスクにする。詳細は [標準仕様](docs/WINDOWS_DISTRIBUTION_STANDARD.md) / [キット構成](docs/WINDOWS_DISTRIBUTION_KIT.md) / [adapter契約](docs/WINDOWS_ADAPTER_CONTRACT.md) / [検収・採用ゲート](docs/WINDOWS_KIT_ACCEPTANCE.md)。評価キットは新規アプリの配布計画と合成CIに利用し、実アプリ・正式配布への導入は別途確認する。

@@ -27,3 +27,6 @@ Setup.exe、既存互換更新ZIP（adapter固有の場合はその形式）、�
 - build→自作PE(EXE/DLL/updater/launcher)署名→検証→ZIP/installer/uninstaller生成・署名→Setup署名→最終検証→hash/manifest→draft→公開。第三者binary署名を上書きしない。署名対象はprovider規約で確認。期待publisher、信頼chain、timestamp検証失敗で停止。鍵失効/更新手順。
 - [SmartScreen](https://learn.microsoft.com/windows/apps/package-and-deploy/smartscreen-reputation) 警告消失保証なし、EVも例外でない。警告を無効化しない。
 - [Inno Setup商用利用案内](https://jrsoftware.org/inno-setup/purchase)・[条件](https://jrsoftware.org/inno-setup/purchase/terms)を確認。業務/組織/CI利用とversionの条件を確定するまでは正式な共通採用・契約を行わない。[NSIS license](https://nsis.sourceforge.io/License)も比較。
+
+## 設計案 #29 との整理
+PR #29は先行設計資料。実装と受入の正本候補はPR #28の本仕様・WINDOWS_DISTRIBUTION_KIT.md・WINDOWS_ADAPTER_CONTRACT.md・WINDOWS_KIT_ACCEPTANCE.mdに集約。設計重複のまま別々のコードを導入しない。実用採用前に下記の評価と外部条件を検収。

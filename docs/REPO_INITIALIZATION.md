@@ -53,3 +53,5 @@ Windowsアプリでは、Webスターターの代わりにInstaller/Updater/CI�
 
 ## Windowsデスクトップ初期化（共有基盤候補・採用前）
 Windowsアプリでは初回インストーラー、アプリ内更新、データ保護付き削除、配布CIを初期ロードマップに含める。共通プロファイル生成: python scripts/render_windows_profile.py <profile.json> <new-output-dir>。既存Repoへの書込みは行わない。生成された app-dist.json / distribution-plan.json / DISTRIBUTION.md をレビューし、個別Repoに承認範囲で追加する。固定GUID・既存データパス・更新契約を保全し、キットの採用commitを記録。現候補は架空試験用、実アプリの導入・署名・ライセンス確認は別工程。[共有キット](WINDOWS_DISTRIBUTION_KIT.md)。
+
+Windows配布の採用判断・受入記録は [WINDOWS_KIT_ACCEPTANCE.md](WINDOWS_KIT_ACCEPTANCE.md)。新規Windowsアプリではインストーラーとアップデーターを開発タスクから省略せず、例外は本人承認で記録する。現行キットは評価版であり、実運用の自動展開ではない。

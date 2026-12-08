@@ -44,3 +44,6 @@ M0 設計レビュー（本PR）→ M1 KOMU DESK実機・旧版→新版/失敗�
 
 ## Shared offline update engine candidate
 [Adapter contract](WINDOWS_ADAPTER_CONTRACT.md): independently trusted manifest digest, OS lock, per-version receipts, pending journal, atomic state pointer, quarantine recovery, explicit rollback and high-water checks. New core is offline and unsigned-preview only. Existing .NET/Python app contracts reviewed without changing them. Production signing, network feed, standalone packaged worker/launcher, real app integration and physical acceptance remain separate.
+
+## 共通基盤の評価受入
+最新の構成と段階採用は [WINDOWS_KIT_ACCEPTANCE.md](WINDOWS_KIT_ACCEPTANCE.md)。独立ワーカーEXE、固定ネイティブランチャー、初回bootstrap、再インストール、公開feedの確認/取得adapter、署名検証ゲートを追加。署名provider未契約、正式配布未承認、既存実アプリ移行なし。
