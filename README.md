@@ -109,3 +109,6 @@ GitHub Actionsの **App Factory CI** と **App Factory offline readiness tests**
 
 ## Windowsデスクトップ共有配布基盤（評価キット）
 Windows採用アプリは、初回Setup・更新・復旧・データ保護付きアンインストール・配布CIを共通の必須開発タスクにする。導入の入口は [Windows Kit START HERE](docs/WINDOWS_KIT_START_HERE.md)。詳細は [標準仕様](docs/WINDOWS_DISTRIBUTION_STANDARD.md) / [キット構成](docs/WINDOWS_DISTRIBUTION_KIT.md) / [adapter契約](docs/WINDOWS_ADAPTER_CONTRACT.md) / [検収・採用ゲート](docs/WINDOWS_KIT_ACCEPTANCE.md)。評価キットは新規アプリの配布計画と合成CIに利用し、実アプリ・正式配布への導入は別途確認する。
+
+## Windows共通基盤のライセンス（限定MIT）
+自作AF-Windowsの対象ソースのみ [MIT](LICENSES/AF-WINDOWS-MIT.txt)。[対象ファイル一覧と権利確認](docs/WINDOWS_LICENSE_SCOPE.md)を参照。App Factory全体・個別アプリ・外部依存物を一律にMIT化するものではない。再利用時は著作権表示とMIT全文、既存・第三者の通知を維持する。正式配布・署名・実アプリ採用は別承認。
