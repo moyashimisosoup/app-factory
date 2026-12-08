@@ -53,3 +53,70 @@ jobs:
           grep -q "github.event.issue.user.login == 'moyashimisosoup'" .github/workflows/create-repo.yml
           grep -q 'APP_FACTORY_REPO_CREATOR' .github/workflows/create-repo.yml
           echo "No live repository creation was attempted."
+
+  windows-distribution-contract:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify offline distribution contract on Windows
+        run: python -m unittest discover -s scripts -p "test_windows*.py" -v
+      - name: Render fictional Windows distribution plan (no install)
+        run: python scripts/windows_dist.py plan templates/windows-distribution/app-dist.example.json
+
+      - name: Build and verify synthetic installer (evaluation only)
+        shell: pwsh
+        run: ./scripts/verify_windows_fixture.ps1
+
+      - name: Verify compiled synthetic A-to-B and rollback
+        run: python scripts/verify_windows_update_fixture.py
+
+      - name: Verify shared worker with two compiled fixture apps
+        run: python scripts/verify_windows_worker_fixture.py
+      - name: Prepare explicit package action fixture
+        shell: pwsh
+        run: |
+          $root=Join-Path $env:RUNNER_TEMP 'af-windows-fixture'
+          Set-Content -LiteralPath (Join-Path $root 'allowlist.json') -Value '["Sample.exe"]' -Encoding utf8NoBOM
+      - name: Exercise reusable package action
+        uses: ./.github/actions/windows-package
+        with:
+          profile: templates/windows-distribution/app-dist.example.json
+          build-root: ${{ runner.temp }}/af-windows-fixture/payload
+          allowlist: ${{ runner.temp }}/af-windows-fixture/allowlist.json
+          output-dir: ${{ runner.temp }}/af-windows-fixture/action-package
+      - name: Verify unsigned fixture is rejected by signing policy
+        shell: pwsh
+        run: |
+          $root=Join-Path $env:RUNNER_TEMP 'af-windows-fixture'
+          $rejected=$false
+          try {
+            ./scripts/verify_windows_signatures.ps1 -Root (Join-Path $root 'payload') -Allowlist (Join-Path $root 'allowlist.json') -ExpectedSignerSha256 ('0'*64)
+          } catch {
+            if ($_.Exception.Message -notlike '*Missing valid timestamped Authenticode signature*') { throw }
+            $rejected=$true
+          }
+          if (!$rejected) { throw 'Unsigned fixture passed signed policy' }
+          Write-Host 'Unsigned PE rejected by signature gate: PASS'
+
+      - name: Build independent update worker EXE (evaluation only)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          python -m pip install --disable-pip-version-check --only-binary=:all: pyinstaller==6.22.3
+          if ($LASTEXITCODE -ne 0) { throw 'PyInstaller setup failed' }
+          $out=Join-Path $env:RUNNER_TEMP 'af-frozen-worker'
+          python -m PyInstaller --noconfirm --clean --onefile --console --name af-update-worker --distpath "$out/dist" --workpath "$out/build" --specpath "$out" scripts/windows_update_worker.py
+          if ($LASTEXITCODE -ne 0) { throw 'Worker EXE build failed' }
+          "AF_FROZEN_WORKER=$out/dist/af-update-worker.exe" >> $env:GITHUB_ENV
+      - name: Verify installed launcher, frozen worker and first-install bootstrap
+        run: python scripts/verify_windows_installed_worker.py
+
+      - name: Verify detached manifest signature and negative trust cases
+        shell: pwsh
+        run: ./scripts/verify_windows_manifest_fixture.ps1
