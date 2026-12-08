@@ -1,0 +1,101 @@
+import hashlib
+import json
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+import zipfile
+import windows_dist as w
+import windows_update_core as core
+
+EXAMPLE=Path(__file__).resolve().parents[1]/"templates/windows-distribution/app-dist.example.json"
+
+class UpdateCoreTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp=tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.base=Path(self.tmp.name)
+        self.p=w.read_json(EXAMPLE)
+        self.root=core.initialize(self.base/"managed",self.p)
+        self.data=self.base/"user-data";self.data.mkdir()
+        self.canary=self.data/"keep.txt";self.canary.write_bytes(b"keep")
+    def pkg(self,ver,extra=None):
+        p=dict(self.p,version=ver)
+        archive=self.base/(ver+".zip")
+        with zipfile.ZipFile(archive,"w") as z:
+            z.writestr(p["exe"],ver.encode())
+            if extra:z.writestr(*extra)
+        raw=archive.read_bytes()
+        manifest=dict(schema_version=1,app_id=p["app_id"],architecture=p["architecture"],channel=p["channel"],version=ver,filename=archive.name,size=len(raw),sha256=hashlib.sha256(raw).hexdigest())
+        path=self.base/(ver+".json");path.write_text(json.dumps(manifest),encoding="utf-8")
+        return p,path,archive,core.digest_file(path)
+    def apply(self,ver,health=True,extra=None):
+        p,m,z,d=self.pkg(ver,extra)
+        return core.apply(self.root,p,m,z,trusted_manifest_sha256=d,confirm=True,health=lambda exe:health and exe.read_bytes()==ver.encode())
+    def active(self):
+        with core.launch_entry(self.root,self.p) as exe:return exe.read_bytes()
+    def test_switch_rollback_high_water(self):
+        self.apply("0.1.0");self.apply("0.2.0")
+        self.assertEqual(self.active(),b"0.2.0")
+        core.rollback(self.root,self.p,confirm=True)
+        self.assertEqual(self.active(),b"0.1.0")
+        with self.assertRaisesRegex(w.ValidationError,"high-water"):self.apply("0.1.5")
+        self.assertEqual(self.canary.read_bytes(),b"keep")
+    def test_independent_manifest_digest(self):
+        p,m,z,d=self.pkg("0.1.0")
+        with self.assertRaisesRegex(w.ValidationError,"trust digest"):
+            core.apply(self.root,p,m,z,trusted_manifest_sha256="0"*64,confirm=True,health=lambda _:True)
+        self.assertIsNone(core.state_read(self.root,p)["pending"])
+    def test_failed_health_and_recovery(self):
+        self.apply("0.1.0")
+        with self.assertRaisesRegex(w.ValidationError,"Health"):self.apply("0.2.0",False)
+        self.assertEqual(self.active(),b"0.1.0")
+        self.assertIsNotNone(core.state_read(self.root,self.p)["pending"])
+        with self.assertRaisesRegex(w.ValidationError,"Recover"):self.apply("0.3.0")
+        core.recover(self.root,self.p,confirm=True)
+        self.assertIsNone(core.state_read(self.root,self.p)["pending"])
+        self.apply("0.2.0")
+        self.assertEqual(self.active(),b"0.2.0")
+        self.assertEqual(self.canary.read_bytes(),b"keep")
+    def test_crash_after_promotion(self):
+        self.apply("0.1.0")
+        original=core.atomic_json
+        def interrupted(path,obj):
+            if path.name==core.STATE and obj.get("active")=="0.2.0" and obj.get("pending") is None:
+                raise OSError("simulated termination before commit")
+            original(path,obj)
+        with patch.object(core,"atomic_json",side_effect=interrupted),self.assertRaises(OSError):self.apply("0.2.0")
+        self.assertEqual(self.active(),b"0.1.0")
+        self.assertTrue((self.root/"versions/0.2.0").is_dir())
+        core.recover(self.root,self.p,confirm=True)
+        self.assertFalse((self.root/"versions/0.2.0").exists())
+        self.assertEqual(len(list((self.root/"staging").glob("orphan-*"))),1)
+        self.apply("0.2.0")
+        self.assertEqual(self.active(),b"0.2.0")
+    def test_lock_excludes_update_while_running(self):
+        self.apply("0.1.0")
+        with core.launch_entry(self.root,self.p):
+            with self.assertRaisesRegex(w.ValidationError,"busy"):self.apply("0.2.0")
+        self.assertEqual(self.active(),b"0.1.0")
+    def test_tampered_executable_blocks_launch(self):
+        self.apply("0.1.0")
+        (self.root/"versions/0.1.0"/self.p["exe"]).write_bytes(b"changed")
+        with self.assertRaisesRegex(w.ValidationError,"changed"):self.active()
+    def test_unexpected_file_blocks_launch(self):
+        self.apply("0.1.0")
+        (self.root/"versions/0.1.0/unknown.dll").write_bytes(b"unknown")
+        with self.assertRaisesRegex(w.ValidationError,"unexpected"):self.active()
+    def test_reserved_receipt_path(self):
+        with self.assertRaisesRegex(w.ValidationError,"Reserved receipt"):self.apply("0.1.0",extra=("Receipt.JSON",b"fake"))
+        self.assertIsNone(core.state_read(self.root,self.p)["pending"])
+    def test_incompatible_identity_refused(self):
+        with self.assertRaisesRegex(w.ValidationError,"identity"):
+            with core.launch_entry(self.root,dict(self.p,data_schema=2)):pass
+    def test_approval_required(self):
+        p,m,z,d=self.pkg("0.1.0")
+        with self.assertRaisesRegex(w.ValidationError,"approval"):
+            core.apply(self.root,p,m,z,trusted_manifest_sha256=d,health=lambda _:True)
+    def test_traversal_before_stage(self):
+        with self.assertRaises(w.ValidationError):self.apply("0.1.0",extra=("../keep.txt",b"bad"))
+        self.assertIsNone(core.state_read(self.root,self.p)["pending"])
+        self.assertEqual(self.canary.read_bytes(),b"keep")

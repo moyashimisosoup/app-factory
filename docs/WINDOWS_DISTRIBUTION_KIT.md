@@ -41,3 +41,6 @@ M0 設計レビュー（本PR）→ M1 KOMU DESK実機・旧版→新版/失敗�
 
 ## 更新ZIP生成契約
 ビルド成果物の明示的allowlistから共通の更新ZIP/manifestを生成する。既存ファイルの上書き、リンク/再解析点、危険な名前、明白なデータ領域、重複、容量超過を拒否。アーカイブを再検査し、署名されていない評価用であることを明示。入力は信頼済みの停止中CIビルド領域であり、競合する攻撃的なローカルプロセスの隔離機構ではない。認証・署名・実用アップデーターへは直結しない。
+
+## Shared offline update engine candidate
+[Adapter contract](WINDOWS_ADAPTER_CONTRACT.md): independently trusted manifest digest, OS lock, per-version receipts, pending journal, atomic state pointer, quarantine recovery, explicit rollback and high-water checks. New core is offline and unsigned-preview only. Existing .NET/Python app contracts reviewed without changing them. Production signing, network feed, standalone packaged worker/launcher, real app integration and physical acceptance remain separate.
