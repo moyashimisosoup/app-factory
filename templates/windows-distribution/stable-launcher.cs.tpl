@@ -4,6 +4,7 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Threading;
+[assembly: System.Reflection.AssemblyFileVersion("@@VERSION@@.0")]
 class AFLauncher {
   static string Q(string s) {
     if (s.IndexOf('"') >= 0 || s.EndsWith("\\")) throw new ArgumentException();

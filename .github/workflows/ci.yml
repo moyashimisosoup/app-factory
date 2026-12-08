@@ -104,5 +104,15 @@ jobs:
           if (!$rejected) { throw 'Unsigned fixture passed signed policy' }
           Write-Host 'Unsigned PE rejected by signature gate: PASS'
 
-      - name: Verify installed stable launcher and shared worker lifecycle
+      - name: Build independent update worker EXE (evaluation only)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          python -m pip install --disable-pip-version-check --only-binary=:all: pyinstaller==6.22.3
+          if ($LASTEXITCODE -ne 0) { throw 'PyInstaller setup failed' }
+          $out=Join-Path $env:RUNNER_TEMP 'af-frozen-worker'
+          python -m PyInstaller --noconfirm --clean --onefile --console --name af-update-worker --distpath "$out/dist" --workpath "$out/build" --specpath "$out" scripts/windows_update_worker.py
+          if ($LASTEXITCODE -ne 0) { throw 'Worker EXE build failed' }
+          "AF_FROZEN_WORKER=$out/dist/af-update-worker.exe" >> $env:GITHUB_ENV
+      - name: Verify installed launcher, frozen worker and first-install bootstrap
         run: python scripts/verify_windows_installed_worker.py

@@ -149,7 +149,7 @@ begin
   Result := '';
 end;
 procedure CurStepChanged(CurStep: TSetupStep);
-var Existing, Target, Link: String;
+var Existing, Target, Link: String; BootstrapExit: Integer;
 begin
   if (CurStep=ssInstall) and RegQueryStringValue(HKCU,'Software\AppFactoryApps\@@APP_ID@@','InstallDir',Existing) then begin
     Target := AddBackslash(Existing)+'@@EXE@@';
@@ -158,6 +158,7 @@ begin
     Link := ExpandConstant('{userdesktop}\@@APP_ID@@.lnk');
     if (not WizardIsTaskSelected('desktopicon')) and SafeShortcut(Link,Target,True) then DeleteFile(Link);
   end;
+@@BOOTSTRAP_CODE@@
 end;
 procedure InitializeUninstallProgressForm;
 begin

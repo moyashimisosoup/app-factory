@@ -5,7 +5,7 @@ import windows_dist as w
 def render(p,output):
     w.validate_profile(p)
     source=(Path(__file__).resolve().parents[1]/"templates/windows-distribution/stable-launcher.cs.tpl").read_text(encoding="utf-8")
-    text=source.replace("@@APP_ID@@",p["app_id"])
+    text=source.replace("@@APP_ID@@",p["app_id"]).replace("@@VERSION@@",p["version"])
     w.need("@@" not in text,"Unresolved launcher placeholder.")
     with Path(output).open("x",encoding="utf-8") as out: out.write(text)
 if __name__=="__main__":

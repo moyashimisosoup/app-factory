@@ -5,8 +5,9 @@ import argparse
 from pathlib import Path
 import windows_dist as w
 import build_windows_package as package
+import windows_update_core as core
 
-def render(profile, output, *, build_root=None, allowlist=None):
+def render(profile, output, *, build_root=None, allowlist=None, bootstrap_sha256=None):
     w.validate_profile(profile)
     w.need(profile["update_adapter"]=="offline-fixture","Fixture only.")
     output=Path(output)
@@ -29,6 +30,19 @@ def render(profile, output, *, build_root=None, allowlist=None):
         lines.append('Source: "{#PublishDir}\\'+source+'"; DestDir: "'+dest+'"; Flags: ignoreversion')
     fields["FILES"]="\n".join(lines)
     fields["VERSION_COMMAS"]=profile["version"].replace(".",",")
+    fields["BOOTSTRAP_CODE"]=""
+    if bootstrap_sha256 is not None:
+        required={"af-update-worker.exe","app-dist.json","initial/manifest.json","initial/"+profile["app_id"]+"-update.zip"}
+        w.need(build_root is not None and required.issubset(names),"Bootstrap files not included.")
+        root=Path(build_root)
+        app=w.read_json(root/"app-dist.json")
+        w.validate_profile(app)
+        for key in ("app_id","installer_guid","architecture","version","channel","data_schema","rollback_policy","signing_policy"):
+            w.need(app[key]==profile[key],"Installer/bootstrap profile mismatch.")
+        m=core.manifest_from_trust(root/"initial/manifest.json",bootstrap_sha256)
+        w.inspect_package(app,m,root/"initial"/(profile["app_id"]+"-update.zip"),"0.0.0")
+        args='--profile "{app}\\app-dist.json" --managed-root "{localappdata}\\'+profile["app_id"]+'\\managed" bootstrap --manifest "{app}\\initial\\manifest.json" --archive "{app}\\initial\\'+profile["app_id"]+'-update.zip" --trusted-manifest-sha256 '+bootstrap_sha256+' --confirm'
+        fields["BOOTSTRAP_CODE"]="  if CurStep=ssPostInstall then begin\n    if not Exec(ExpandConstant('{app}\\af-update-worker.exe'), ExpandConstant('"+args+"'), ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, BootstrapExit) then RaiseException('Bootstrap could not start. Existing data retained.');\n    if BootstrapExit<>0 then RaiseException('Bootstrap failed. Existing data retained; inspect recovery status.');\n  end;"
     template=(Path(__file__).resolve().parents[1]/"templates/windows-distribution/fixture.iss.tpl").read_text(encoding="utf-8")
     for k,v in fields.items(): template=template.replace("@@"+k+"@@",v)
     w.need("@@" not in template,"Unresolved placeholder.")
@@ -41,5 +55,6 @@ if __name__=="__main__":
     p.add_argument("output",type=Path)
     p.add_argument("--build-root",type=Path)
     p.add_argument("--allowlist",type=Path)
+    p.add_argument("--bootstrap-sha256")
     args=p.parse_args()
-    render(w.read_json(args.profile),args.output,build_root=args.build_root,allowlist=w.read_json(args.allowlist) if args.allowlist else None)
+    render(w.read_json(args.profile),args.output,build_root=args.build_root,allowlist=w.read_json(args.allowlist) if args.allowlist else None,bootstrap_sha256=args.bootstrap_sha256)
