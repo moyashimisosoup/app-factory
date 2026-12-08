@@ -1,0 +1,6 @@
+{
+  "schema_version": 1,
+  "owner": "example-owner",
+  "repo": "example-app",
+  "channel": "preview"
+}
