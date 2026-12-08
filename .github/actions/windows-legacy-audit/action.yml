@@ -1,0 +1,31 @@
+name: AF-Windows local existing-app package audit
+description: Read-only offline ZIP and checksum validation, not authorization or execution
+inputs:
+  app:
+    description: Fixed existing application contract (komu-desk or pdf-works)
+    required: true
+  archive:
+    description: Local already-built ZIP path
+    required: true
+  checksum:
+    description: Local SHA256SUMS.txt path
+    required: true
+  expected-sha256:
+    description: SHA256 of reviewed final ZIP bytes
+    required: true
+  expected-size:
+    description: Byte length of reviewed final ZIP
+    required: true
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        AF_ACTION_PATH: ${{ github.action_path }}
+        AF_APP: ${{ inputs.app }}
+        AF_ARCHIVE: ${{ inputs.archive }}
+        AF_CHECKSUM: ${{ inputs.checksum }}
+        AF_SHA: ${{ inputs.expected-sha256 }}
+        AF_SIZE: ${{ inputs.expected-size }}
+      run: |
+        python "$AF_ACTION_PATH/../../../scripts/windows_legacy_audit.py" local --app "$AF_APP" --archive "$AF_ARCHIVE" --checksum "$AF_CHECKSUM" --expected-sha256 "$AF_SHA" --expected-size "$AF_SIZE"
