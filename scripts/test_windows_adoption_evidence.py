@@ -82,5 +82,23 @@ class AdoptionTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             w.new_record("fictional-app", "a"*40, "b"*40, "1.0.0-preview", "signed-production")
 
+    def test_candidate_binding_rejects_stale_record(self):
+        record = self.filled()
+        expected = {key: record[key] for key in
+                    ("app_id", "kit_commit", "app_commit", "version", "target")}
+        w.assert_candidate(record, **expected)
+        for key, changed in (("app_id","other-app"),("kit_commit","d"*40),
+                             ("app_commit","e"*40),("version","1.0.1-preview"),
+                             ("target","signed-production")):
+            with self.assertRaises(ValueError):
+                w.assert_candidate(record, **dict(expected, **{key: changed}))
+
+    def test_record_input_size_limit(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)/"oversized.json"
+            path.write_bytes(b" "*65537)
+            with self.assertRaises(ValueError):
+                w.read(path)
+
 if __name__ == "__main__":
     unittest.main()

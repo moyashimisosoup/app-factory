@@ -18,3 +18,11 @@ For signed-production (stable numeric version), the extra signer, authenticated 
 - Offline/private apps: use approved local transfer and keep evidence/artifacts in the private context.
 - App Factory Basic: use only after rights, adoption and independent test approval.
 - Existing test discovery runs test_windows_adoption_evidence.py on Ubuntu and Windows. Tests use fictional IDs and references only. No additional CI permissions or secrets.
+
+## New-app onboarding and exact candidate checks
+The planning generator optionally creates an empty acceptance record alongside its existing three files:
+```text
+python scripts/render_windows_profile.py PROFILE_JSON NEW_DIR --kit-commit KIT_COMMIT --app-commit APP_COMMIT
+python scripts/windows_adoption_evidence.py check NEW_DIR/acceptance.json --expect-app-id APP_ID --expect-kit-commit KIT_COMMIT --expect-app-commit APP_COMMIT --expect-version VERSION --expect-target unsigned-preview --require-complete
+```
+Both commits must be supplied together. The generated record uses the profile's exact app ID, preview release label and signing policy; all gates begin pending. The original generator invocation remains unchanged. The five expected identity fields must be passed together and obtained independently from the reviewed candidate, not copied from the record being checked. A mismatch rejects the record even if all gates were marked passed. This is candidate identity checking, not automatic evidence verification. Generate the final record after the app commit is fixed; keep evidence records outside the source commit being attested to avoid self-reference. Changing the candidate requires a new record. The input record is bounded to 64 KiB.

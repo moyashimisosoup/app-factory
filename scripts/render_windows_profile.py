@@ -5,9 +5,16 @@ import argparse
 import json
 from pathlib import Path
 import windows_dist as w
+import windows_adoption_evidence as evidence
 
-def render(p,output):
+def render(p,output,*,kit_commit=None,app_commit=None):
     w.validate_profile(p)
+    if (kit_commit is None) != (app_commit is None):
+        raise ValueError("Both immutable commits are required together.")
+    record = None
+    if kit_commit is not None:
+        record = evidence.new_record(p["app_id"], kit_commit, app_commit,
+                                     w.plan(p)["release_label"], p["signing_policy"])
     output=Path(output)
     output.mkdir() # require a new directory; no overwrites
     (output/"app-dist.json").write_text(json.dumps(p,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
@@ -28,11 +35,20 @@ def render(p,output):
         "- [ ] Windows CI, ordinary-user and physical device acceptance\n"
         "- [ ] Private/public distribution source and signing policy\n"
         "- [ ] Owner approval and release artifact verification\n",encoding="utf-8")
+    if record is not None:
+        with (output/"acceptance.json").open("x",encoding="utf-8") as stream:
+            json.dump(record,stream,ensure_ascii=False,indent=2)
+            stream.write("\n")
     return output
 
 if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("profile",type=Path)
     parser.add_argument("output",type=Path)
+    parser.add_argument("--kit-commit")
+    parser.add_argument("--app-commit")
     args=parser.parse_args()
-    render(w.read_json(args.profile),args.output)
+    try:
+        render(w.read_json(args.profile),args.output,kit_commit=args.kit_commit,app_commit=args.app_commit)
+    except (OSError, ValueError, TypeError):
+        parser.exit(2,"Invalid profile, commits or output directory. Check local inputs.\n")

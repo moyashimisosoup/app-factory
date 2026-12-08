@@ -37,8 +37,10 @@ def unique_pairs(pairs):
     return result
 
 def read(path):
-    with Path(path).open(encoding="utf-8") as stream:
-        return json.load(stream, object_pairs_hook=unique_pairs)
+    with Path(path).open("rb") as stream:
+        raw = stream.read(65537)
+    require(len(raw) <= 65536, "record too large")
+    return json.loads(raw.decode("utf-8"), object_pairs_hook=unique_pairs)
 
 def required_gates(target):
     require(target in ("unsigned-preview", "signed-production"), "unknown target")
@@ -84,6 +86,14 @@ def validate(record):
         require((entry["status"] == "pending" and not refs) or
                 (entry["status"] != "pending" and bool(refs)), "status requires matching evidence")
 
+def assert_candidate(record, *, app_id, kit_commit, app_commit, version, target):
+    validate(record)
+    expected = dict(app_id=app_id, kit_commit=kit_commit, app_commit=app_commit,
+                    version=version, target=target)
+    require(all(record[key] == value for key, value in expected.items()),
+            "candidate identity mismatch")
+
+
 def summarize(record):
     validate(record)
     missing = [key for key, value in record["artifacts"].items() if value is None]
@@ -107,6 +117,9 @@ def main():
     check = sub.add_parser("check")
     check.add_argument("record", type=Path)
     check.add_argument("--require-complete", action="store_true")
+    for name in ("app-id", "kit-commit", "app-commit", "version", "target"):
+        check.add_argument("--expect-"+name)
+
     args = parser.parse_args()
     try:
         if args.command == "init":
@@ -116,7 +129,14 @@ def main():
                 json.dump(record, stream, ensure_ascii=False, indent=2)
                 stream.write("\n")
             return 0
-        result = summarize(read(args.record))
+        record = read(args.record)
+        expected = {key: getattr(args, "expect_"+key) for key in
+                    ("app_id", "kit_commit", "app_commit", "version", "target")}
+        if any(value is not None for value in expected.values()):
+            require(all(value is not None for value in expected.values()),
+                    "all expected candidate fields are required")
+            assert_candidate(record, **expected)
+        result = summarize(record)
         print(json.dumps(result, indent=2))
         return 1 if args.require_complete and not result["record_complete"] else 0
     except (OSError, ValueError, TypeError, RecursionError):
