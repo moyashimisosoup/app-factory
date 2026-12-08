@@ -1,0 +1,44 @@
+{
+  "komu-desk": {
+    "tag": "v0.1.30-preview",
+    "assets": {
+      "KOMU-DESK-Setup.exe": {
+        "size": 54461134,
+        "sha256": "ba56709fe24df073896a954c891cefce0af6b88de78a2922f8a3e1bfe3c898dc"
+      },
+      "komu-desk-windows-x64-preview.zip": {
+        "size": 77204780,
+        "sha256": "771598e5dd16c736408ec38ae7d280515f4f195d0dbf81f3c43191ad229d6713"
+      },
+      "SETUP-SHA256.txt": {
+        "size": 86,
+        "sha256": "555d1b81f6e5e1307662f7c91e710295bd5316af775594d112b8f39345a9a98d"
+      },
+      "SHA256SUMS.txt": {
+        "size": 100,
+        "sha256": "4ea16a73d359c56a8a1484d2daa65895d00f8e549572a75c1e94ce4996923bb5"
+      }
+    }
+  },
+  "pdf-works": {
+    "tag": "v5.0.8-preview",
+    "assets": {
+      "corresponding-source.json": {
+        "size": 3481,
+        "sha256": "303690372b8cc7956b8a1028d811aba1adefa5dcb123168156426bfde70ed11c"
+      },
+      "pdf-works-windows-x64-preview.zip": {
+        "size": 67684029,
+        "sha256": "44cb39040242498e786e6486b09e822be4d440b135a2d33ad577bab3f6c5ca6d"
+      },
+      "SHA256SUMS.txt": {
+        "size": 101,
+        "sha256": "dc2900e1c35a5116769da463c2c1977b2a8189f18a8a9d3b78885704672adcb3"
+      },
+      "SOURCE-AND-LICENSES.txt": {
+        "size": 2081,
+        "sha256": "7016c50accf9de0c8d9117e11f7d14df1e274fc592b94d9242e986113adbb378"
+      }
+    }
+  }
+}

@@ -1,0 +1,26 @@
+name: Windows existing public package compatibility audit
+on:
+  pull_request:
+    paths:
+      - 'scripts/windows_legacy_audit.py'
+      - 'scripts/test_windows_legacy_audit.py'
+      - 'templates/windows-distribution/existing-app-pins.json'
+      - '.github/workflows/windows-existing-app-audit.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Offline legacy contract tests
+        run: python -m unittest discover -s scripts -p 'test_windows_legacy_audit.py' -v
+      - name: Download exact already-public preview assets and inspect without executing
+        run: python scripts/windows_legacy_audit.py --pins templates/windows-distribution/existing-app-pins.json --output "$RUNNER_TEMP/af-existing-public-audit" --confirm-public-download
