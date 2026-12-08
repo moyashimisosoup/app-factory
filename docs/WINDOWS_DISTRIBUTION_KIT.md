@@ -1,4 +1,6 @@
-# Windows Distribution Kit（仮称） v0.1 設計提案
+# Windows Distribution Kit v0.1 設計・実装履歴
+
+現在の入口は [START HERE](WINDOWS_KIT_START_HERE.md)。以下の時系列の設計・未実装記述は過去の工程を示し、現在の状態は評価基準・検収文書を優先する。
 目的：Windowsデスクトップとして採用するアプリは原則Installer + Updater + CIを標準開発タスクとし、配布仕様だけでなく再利用できる実装を育てる。Webアプリには不要。例外（portableのみ、完全offline、Store等）は理由と承認を記録。既存アプリを無断変更しない。
 
 ## 構成案（契約試作のみ実装、installer/updater未完成）

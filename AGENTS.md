@@ -41,3 +41,5 @@
 - Windowsデスクトップアプリは初期設計に日本語per-user Setup、アプリ内更新、旧版保全、データ保護付き削除、配布CIを必須タスクとして記載する。Web/PWAのみは対象外。portable等の例外は理由と本人承認を記録。
 - [共通仕様](docs/WINDOWS_DISTRIBUTION_STANDARD.md)、[導入・検収](docs/WINDOWS_KIT_ACCEPTANCE.md)、[adapter契約](docs/WINDOWS_ADAPTER_CONTRACT.md)を参照し、評価キットを不変commitで固定する。評価候補は正式配布の承認ではない。既存アプリの固定GUID・データ・更新形式を無断変更しない。
 - 署名サービス契約・ライセンス変更・実アプリ移行・正式公開は別承認。Private成果物を公開側CIへ送らない。署名済みチャネルの未署名fallbackを禁止。実地検証前に実用完成としない。
+
+- Windows評価版の導入入口は [WINDOWS_KIT_START_HERE.md](docs/WINDOWS_KIT_START_HERE.md)。新規・既存・Private・Basicの手順を分離し、[権利と署名の承認前判断表](docs/WINDOWS_RIGHTS_AND_SIGNING_DECISION.md)を参照。評価CIと実機/正式配布の完了を区別する。

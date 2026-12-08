@@ -39,3 +39,6 @@ Scope: shared source and synthetic Windows verification; not a production releas
 - Remaining blockers and next action; publication approved separately:
 
 Managed root contract: %LOCALAPPDATA%/<app-id>/managed; version directories are under managed/versions. Initial installer path is separate and evaluation custom path is restricted to LocalAppData/Programs. Actual abrupt worker process exit after promotion is exercised in CI in addition to simulated exception; this is not a guarantee of atomic storage after power loss.
+
+## 統合後の入口
+[Windows Kit START HERE](WINDOWS_KIT_START_HERE.md) に固定評価基準と採用手順を集約。 [検収レコード](WINDOWS_ADOPTION_EVIDENCE.md) の候補照合と [既存アプリ監査](WINDOWS_EXISTING_APP_ACCEPTANCE.md) を利用する。正式な許諾・利用条件は [権利・署名判断](WINDOWS_RIGHTS_AND_SIGNING_DECISION.md) に従い別承認。
