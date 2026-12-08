@@ -40,7 +40,7 @@ class DistributionTests(unittest.TestCase):
         self.assertEqual(result["pe_version"], "0.2.0.0")
         self.assertEqual(len(set(result["paths"].values())), 3)
         self.assertEqual(result["status"], "prototype-only")
-        self.assertEqual(result["paths"]["managed_versions"],result["managed_root"]+"\\\\versions")
+        self.assertEqual(result["paths"]["managed_versions"],result["managed_root"]+"\\versions")
 
     def test_profile_rejects(self):
         for key, bad in [("app_id","../other"),("app_id","a/b"),("app_id","com1"),("exe","CON.exe"),

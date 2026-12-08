@@ -109,7 +109,7 @@ def plan(p):
             "data": "%LOCALAPPDATA%\\" + app + "\\data",
             "managed_versions": "%LOCALAPPDATA%\\" + app + "\\managed\\versions",
         },
-        "managed_root": "%LOCALAPPDATA%\\\\" + app + "\\\\managed",
+        "managed_root": "%LOCALAPPDATA%\\" + app + "\\managed",
         "stable_registry_key": "HKCU\\Software\\AppFactoryApps\\" + app,
         "mutex": "Local\\AppFactoryApps." + app,
         "release_label": p["version"] + "-preview",
