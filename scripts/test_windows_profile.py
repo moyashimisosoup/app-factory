@@ -25,3 +25,29 @@ class ProfileTests(unittest.TestCase):
             marker=out/"keep.txt";marker.write_bytes(b"keep")
             with self.assertRaises(FileExistsError): r.render(w.read_json(EXAMPLE),out)
             self.assertEqual(marker.read_bytes(),b"keep")
+
+    def test_pinned_profile_generates_pending_acceptance(self):
+        import windows_adoption_evidence as e
+        profile=w.read_json(EXAMPLE)
+        with tempfile.TemporaryDirectory() as t:
+            out=r.render(profile,Path(t)/"new",kit_commit="a"*40,app_commit="b"*40)
+            record=e.read(out/"acceptance.json")
+            self.assertEqual(record["app_id"],profile["app_id"])
+            self.assertEqual(record["version"],w.plan(profile)["release_label"])
+            self.assertEqual(record["kit_commit"],"a"*40)
+            self.assertFalse(e.summarize(record)["record_complete"])
+
+    def test_invalid_commits_refuse_before_creating_directory(self):
+        profile=w.read_json(EXAMPLE)
+        with tempfile.TemporaryDirectory() as t:
+            out=Path(t)/"new"
+            for kwargs in ({"kit_commit":"a"*40}, {"kit_commit":"main","app_commit":"b"*40}):
+                with self.assertRaises(ValueError):
+                    r.render(profile,out,**kwargs)
+                self.assertFalse(out.exists())
+
+    def test_old_invocation_still_generates_only_planning_files(self):
+        with tempfile.TemporaryDirectory() as t:
+            out=r.render(w.read_json(EXAMPLE),Path(t)/"new")
+            self.assertEqual({p.name for p in out.iterdir()},
+                             {"app-dist.json","distribution-plan.json","DISTRIBUTION.md"})
