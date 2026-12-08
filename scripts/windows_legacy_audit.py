@@ -142,11 +142,23 @@ def audit_public(app,record,output):
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--pins",type=Path,required=True)
-    p.add_argument("--output",type=Path,required=True)
-    p.add_argument("--confirm-public-download",action="store_true")
+    sub=p.add_subparsers(dest="command",required=True)
+    public=sub.add_parser("public")
+    public.add_argument("--pins",type=Path,required=True)
+    public.add_argument("--output",type=Path,required=True)
+    public.add_argument("--confirm-public-download",action="store_true")
+    local=sub.add_parser("local")
+    local.add_argument("--app",choices=sorted(CONTRACTS),required=True)
+    local.add_argument("--archive",type=Path,required=True)
+    local.add_argument("--checksum",type=Path,required=True)
+    local.add_argument("--expected-sha256",required=True)
+    local.add_argument("--expected-size",type=int,required=True)
     args=p.parse_args()
     try:
+        if args.command=="local":
+            with args.checksum.open("rb") as stream:sums=stream.read(4097)
+            print(json.dumps(inspect(args.app,args.archive,sums,args.expected_sha256,args.expected_size),ensure_ascii=True))
+            return 0
         w.need(args.confirm_public_download,"Explicit public download confirmation required.")
         pins=w.read_json(args.pins)
         w.need(set(pins)==set(CONTRACTS),"Invalid pin set.")
