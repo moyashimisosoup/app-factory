@@ -1,43 +1,43 @@
 {
   "komu-desk": {
-    "tag": "v0.1.30-preview",
+    "tag": "v0.1.33-preview",
     "assets": {
       "KOMU-DESK-Setup.exe": {
-        "size": 54461134,
-        "sha256": "ba56709fe24df073896a954c891cefce0af6b88de78a2922f8a3e1bfe3c898dc"
+        "size": 54509424,
+        "sha256": "df6dece6874401004921e25c1a516a10086fd663ea22e90e856ef296a6a0fec1"
       },
       "komu-desk-windows-x64-preview.zip": {
-        "size": 77204780,
-        "sha256": "771598e5dd16c736408ec38ae7d280515f4f195d0dbf81f3c43191ad229d6713"
+        "size": 77263427,
+        "sha256": "06d18b1bf1d6cbae535823223d76ea58f8c859de8d0d51d5dc9f53cc51cb4760"
       },
       "SETUP-SHA256.txt": {
         "size": 86,
-        "sha256": "555d1b81f6e5e1307662f7c91e710295bd5316af775594d112b8f39345a9a98d"
+        "sha256": "e8a0345e1edc0e2b5c4a8de9f5813746bf0778c96bbaab843cde43674b9daa05"
       },
       "SHA256SUMS.txt": {
         "size": 100,
-        "sha256": "4ea16a73d359c56a8a1484d2daa65895d00f8e549572a75c1e94ce4996923bb5"
+        "sha256": "48d6dcdaf1aecf4dc3f9e595bab7c9fe5e13d0f702de1183ba37006a6745fffa"
       }
     }
   },
   "pdf-works": {
-    "tag": "v5.0.8-preview",
+    "tag": "v5.0.9-preview",
     "assets": {
       "corresponding-source.json": {
         "size": 3481,
-        "sha256": "303690372b8cc7956b8a1028d811aba1adefa5dcb123168156426bfde70ed11c"
+        "sha256": "f7e893006586c96bc6283d10b7ae81ff8025957927873961d040dc22f852e117"
       },
       "pdf-works-windows-x64-preview.zip": {
-        "size": 67684029,
-        "sha256": "44cb39040242498e786e6486b09e822be4d440b135a2d33ad577bab3f6c5ca6d"
+        "size": 67699482,
+        "sha256": "05b45a50168ae9b8ba17d9752261b2a3a671481ac480bcc2324a71d1ed0e36f7"
       },
       "SHA256SUMS.txt": {
         "size": 101,
-        "sha256": "dc2900e1c35a5116769da463c2c1977b2a8189f18a8a9d3b78885704672adcb3"
+        "sha256": "e59b4dcd6e27c2c035812f5e4e0a13a37a369785322167d560e1963ab758cdce"
       },
       "SOURCE-AND-LICENSES.txt": {
         "size": 2081,
-        "sha256": "7016c50accf9de0c8d9117e11f7d14df1e274fc592b94d9242e986113adbb378"
+        "sha256": "d5a8c0f6afaf67d1dfbe017fcd214188b89c894192a7fe4682b5c5383a4078a6"
       }
     }
   }
