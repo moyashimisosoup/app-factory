@@ -56,3 +56,11 @@ The following 37 paths contain the original kit material covered by this grant, 
 - No code signing provider, installer purchase, individual app migration, release or publication is authorized by this license decision. The kit remains an evaluation baseline; physical standard-user tests and production trust/compatibility gates remain separate.
 
 References: https://opensource.org/license/mit ; https://jrsoftware.org/inno-setup/purchase/terms ; https://pyinstaller.org/en/stable/license.html .
+
+## Reviewed maintenance revision (2026-12-08 JST)
+The owner-authorized original AF-Windows source grant is maintained for these two updated files. The changes are public release metadata and an original CI pin-reader; no new third-party code, binary or license text is incorporated. Prior original copies retain their MIT rights. Reviewed source commit `b3899b0dff50854866bf51b9a8203a1c2274a22c`:
+
+| Path | Updated Git blob |
+| --- | --- |
+| `templates/windows-distribution/existing-app-pins.json` | `96da758e287496fd55fcbc94739ffd21080c4014` |
+| `.github/workflows/windows-existing-app-audit.yml` | `4222da97070a90b8fd1f75259edf31107ee5fcb1` |
