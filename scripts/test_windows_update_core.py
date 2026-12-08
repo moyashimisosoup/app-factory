@@ -2,6 +2,8 @@ import hashlib
 import json
 from pathlib import Path
 import tempfile
+import subprocess
+import sys
 import unittest
 from unittest.mock import patch
 import zipfile
@@ -98,4 +100,36 @@ class UpdateCoreTests(unittest.TestCase):
     def test_traversal_before_stage(self):
         with self.assertRaises(w.ValidationError):self.apply("0.1.0",extra=("../keep.txt",b"bad"))
         self.assertIsNone(core.state_read(self.root,self.p)["pending"])
+        self.assertEqual(self.canary.read_bytes(),b"keep")
+
+    def test_actual_process_exit_after_promotion_releases_lock(self):
+        self.apply("0.1.0")
+        p,m,z,d=self.pkg("0.2.0")
+        profile=self.base/"target.json"
+        profile.write_text(json.dumps(p),encoding="utf-8")
+        child=r'''
+import os,sys
+from pathlib import Path
+import windows_dist as w
+import windows_update_core as core
+root,profile,manifest,archive,digest=sys.argv[1:]
+p=w.read_json(profile)
+original=core.atomic_json
+def interrupted(path,obj):
+    if path.name==core.STATE and obj.get("active")==p["version"] and obj.get("pending") is None:
+        os._exit(73)
+    original(path,obj)
+core.atomic_json=interrupted
+core.apply(root,p,Path(manifest),Path(archive),trusted_manifest_sha256=digest,confirm=True,health=lambda _:True)
+raise SystemExit(1)
+'''
+        result=subprocess.run([sys.executable,"-c",child,str(self.root),str(profile),str(m),str(z),d],cwd=Path(core.__file__).resolve().parent,timeout=30)
+        self.assertEqual(result.returncode,73)
+        self.assertEqual(self.active(),b"0.1.0")
+        self.assertIsNotNone(core.state_read(self.root,p)["pending"])
+        core.recover(self.root,p,confirm=True)
+        self.assertEqual(self.active(),b"0.1.0")
+        self.assertTrue(any((self.root/"staging").glob("orphan-*")))
+        core.apply(self.root,p,m,z,trusted_manifest_sha256=d,confirm=True,health=lambda _:True)
+        self.assertEqual(self.active(),b"0.2.0")
         self.assertEqual(self.canary.read_bytes(),b"keep")

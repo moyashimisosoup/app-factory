@@ -40,6 +40,7 @@ class DistributionTests(unittest.TestCase):
         self.assertEqual(result["pe_version"], "0.2.0.0")
         self.assertEqual(len(set(result["paths"].values())), 3)
         self.assertEqual(result["status"], "prototype-only")
+        self.assertEqual(result["paths"]["managed_versions"],result["managed_root"]+"\\\\versions")
 
     def test_profile_rejects(self):
         for key, bad in [("app_id","../other"),("app_id","a/b"),("app_id","com1"),("exe","CON.exe"),
@@ -98,6 +99,10 @@ class DistributionTests(unittest.TestCase):
     def test_case_collision(self):
         with self.assertRaises(w.ValidationError):
             self.inspect(self.pack([("Sample.exe",b"fake"),("sample.EXE",b"bad")]))
+
+    def test_parent_case_collision(self):
+        with self.assertRaises(w.ValidationError):
+            self.inspect(self.pack([("Sample.exe",b"fake"),("Assets/a.txt",b"a"),("assets/b.txt",b"b")]))
 
     def test_file_directory_collision(self):
         with self.assertRaises(w.ValidationError):

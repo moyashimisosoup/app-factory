@@ -37,3 +37,5 @@ Scope: shared source and synthetic Windows verification; not a production releas
 - A/B/rollback/recovery/uninstall and canary evidence:
 - Physical non-admin acceptance / signed policy evidence / data migration:
 - Remaining blockers and next action; publication approved separately:
+
+Managed root contract: %LOCALAPPDATA%/<app-id>/managed; version directories are under managed/versions. Initial installer path is separate and evaluation custom path is restricted to LocalAppData/Programs. Actual abrupt worker process exit after promotion is exercised in CI in addition to simulated exception; this is not a guarantee of atomic storage after power loss.

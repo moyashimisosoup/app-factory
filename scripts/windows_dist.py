@@ -107,8 +107,9 @@ def plan(p):
         "paths": {
             "install_default": "%LOCALAPPDATA%\\Programs\\" + app,
             "data": "%LOCALAPPDATA%\\" + app + "\\data",
-            "managed_versions": "%LOCALAPPDATA%\\" + app + "\\versions",
+            "managed_versions": "%LOCALAPPDATA%\\" + app + "\\managed\\versions",
         },
+        "managed_root": "%LOCALAPPDATA%\\\\" + app + "\\\\managed",
         "stable_registry_key": "HKCU\\Software\\AppFactoryApps\\" + app,
         "mutex": "Local\\AppFactoryApps." + app,
         "release_label": p["version"] + "-preview",
@@ -134,6 +135,7 @@ def sha256_stream(f):
 
 def inspect_zip(z, exe):
     seen = {}
+    spellings = {}
     files = set()
     total = 0
     entries = z.infolist()
@@ -147,6 +149,10 @@ def inspect_zip(z, exe):
         need(0 < len(parts) <= 24 and len(name) <= 240, "Archive path too long.")
         for part in parts:
             safe_component(part)
+        for i in range(1,len(parts)+1):
+            prefix="/".join(parts[:i])
+            previous=spellings.setdefault(prefix.casefold(),prefix)
+            need(previous==prefix,"Ambiguous case-colliding archive directory.")
         key = name.casefold()
         need(key not in seen, "Duplicate/case-colliding archive path.")
         seen[key] = directory
