@@ -166,8 +166,12 @@ def main():
         for app,record in pins.items():
             print(json.dumps(audit_public(app,record,args.output/app),ensure_ascii=True),flush=True)
         return 0
-    except (ValueError,OSError,RuntimeError,TypeError,zipfile.BadZipFile,KeyError):
-        print("Public package audit failed. No execution or installation.",file=sys.stderr)
+    except w.ValidationError as exc:
+        # ValidationError messages are fixed local policy strings, not payloads/URLs.
+        print("Package audit failed: "+str(exc),file=sys.stderr)
+        return 2
+    except (ValueError,OSError,RuntimeError,TypeError,zipfile.BadZipFile,KeyError) as exc:
+        print("Package audit failed ("+type(exc).__name__+"). No execution or installation.",file=sys.stderr)
         return 2
 
 if __name__=="__main__":raise SystemExit(main())

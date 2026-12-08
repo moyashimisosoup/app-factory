@@ -7,10 +7,47 @@ on:
       - 'templates/windows-distribution/existing-app-pins.json'
       - '.github/workflows/windows-existing-app-audit.yml'
       - '.github/actions/windows-legacy-audit/**'
+      - 'scripts/create_windows_legacy_fixture.py'
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
+  local-action:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Create fictional archives
+        id: fixture
+        shell: bash
+        run: |
+          set -euo pipefail
+          result=$(python scripts/create_windows_legacy_fixture.py "$RUNNER_TEMP/af-legacy-local-fixture")
+          echo "result=$result" >> "$GITHUB_OUTPUT"
+      - name: Offline local action for KOMU DESK contract
+        uses: ./.github/actions/windows-legacy-audit
+        with:
+          app: komu-desk
+          archive: ${{ fromJSON(steps.fixture.outputs.result)['komu-desk'].archive }}
+          checksum: ${{ fromJSON(steps.fixture.outputs.result)['komu-desk'].checksum }}
+          expected-sha256: ${{ fromJSON(steps.fixture.outputs.result)['komu-desk'].sha }}
+          expected-size: ${{ fromJSON(steps.fixture.outputs.result)['komu-desk'].size }}
+      - name: Offline local action for PDF Works contract
+        uses: ./.github/actions/windows-legacy-audit
+        with:
+          app: pdf-works
+          archive: ${{ fromJSON(steps.fixture.outputs.result)['pdf-works'].archive }}
+          checksum: ${{ fromJSON(steps.fixture.outputs.result)['pdf-works'].checksum }}
+          expected-sha256: ${{ fromJSON(steps.fixture.outputs.result)['pdf-works'].sha }}
+          expected-size: ${{ fromJSON(steps.fixture.outputs.result)['pdf-works'].size }}
   audit:
     runs-on: ubuntu-latest
     timeout-minutes: 12
