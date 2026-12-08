@@ -103,3 +103,6 @@ jobs:
           }
           if (!$rejected) { throw 'Unsigned fixture passed signed policy' }
           Write-Host 'Unsigned PE rejected by signature gate: PASS'
+
+      - name: Verify installed stable launcher and shared worker lifecycle
+        run: python scripts/verify_windows_installed_worker.py

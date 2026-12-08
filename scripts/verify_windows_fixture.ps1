@@ -5,7 +5,7 @@ New-Item -ItemType Directory -Path $root -ErrorAction Stop | Out-Null
 $payload = New-Item -ItemType Directory -Path (Join-Path $root 'payload')
 $out = New-Item -ItemType Directory -Path (Join-Path $root 'out')
 # Compile a harmless executable with the Windows PowerShell .NET Framework compiler.
-$src = 'public class Sample { public static int Main(string[] args) { return 0; } }'
+$src = '[assembly: System.Reflection.AssemblyFileVersion("0.2.0.0")] public class Sample { public static int Main(string[] args) { return 0; } }'
 $cs = Join-Path $root 'Sample.cs'
 Set-Content -LiteralPath $cs -Value $src -Encoding UTF8
 $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
@@ -35,8 +35,8 @@ $outside=Join-Path $occupied 'unrelated.txt'
 Set-Content $canary 'FICTIONAL DATA'
 Set-Content $outside 'UNRELATED'
 $h1=(Get-FileHash $canary).Hash; $h2=(Get-FileHash $outside).Hash
-function Invoke-Setup([string]$dir,[bool]$ok) {
-    $p=Start-Process -FilePath $setup -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/LANG=japanese',('/DIR="'+$dir+'"'),'/TASKS="desktopicon,startup"') -PassThru
+function Invoke-Setup([string]$dir,[bool]$ok,[string]$tasks='desktopicon,startup') {
+    $p=Start-Process -FilePath $setup -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/LANG=japanese',('/DIR="'+$dir+'"'),('/TASKS="'+$tasks+'"')) -PassThru
     if (!$p.WaitForExit(120000)) { $p.Kill(); throw 'Setup timeout' }
     if (($p.ExitCode -eq 0) -ne $ok) { throw "Unexpected setup exit: $($p.ExitCode)" }
 }
@@ -52,6 +52,13 @@ foreach ($link in @($desktop,$menu,$startup)) {
 }
 $p=Start-Process -FilePath $exe -PassThru
 if (!$p.WaitForExit(30000) -or $p.ExitCode -ne 0) { throw 'Fixture executable failed' }
+$junction=Join-Path $target 'unsafe-link'
+New-Item -ItemType Junction -Path $junction -Target $occupied | Out-Null
+Invoke-Setup $target $false
+[IO.Directory]::Delete($junction)
+Invoke-Setup $target $true 'desktopicon'
+if (Test-Path $startup) { throw 'Deselected startup remains' }
+if (!(Test-Path $desktop) -or !(Test-Path $menu)) { throw 'Owned shortcut disappeared' }
 $unins=Get-ChildItem $target -Filter 'unins*.exe' | Select-Object -First 1
 if (!$unins) { throw 'Uninstaller missing' }
 $p=Start-Process -FilePath $unins.FullName -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART') -PassThru
