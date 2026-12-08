@@ -16,3 +16,11 @@ After rights review and app owner acceptance, append a read-only gate immediatel
 
 ### Acceptance observation
 CI #47956185518, candidate 9dfb73f, 2026-12-08 09:43 JST: 6/6 local tests; real public assets fetched by pinned tag and digest. KOMU DESK ZIP 77,204,780 bytes, 477 files, 182,174,649 expanded bytes, Setup checksum and PE magic OK. PDF Works ZIP 67,684,029 bytes, 576 files, 155,883,699 expanded bytes, source-notice presence OK. No extraction or execution, authenticity not verified, no installation authorized. Subsequent candidate adds local composite action to run on both downloaded ZIPs, pending its own CI.
+
+## Current public release recheck (2026-12-08 JST)
+- [KOMU DESK v0.1.33-preview](https://github.com/yama-books/komu-desk/releases/tag/v0.1.33-preview): offline Setup and ZIP/checksum assets pinned from GitHub release metadata. The separate Web Setup and its checksum are outside the existing audit contract; no verification or execution of the Web Setup, no network bootstrap acceptance claimed.
+- [PDF Works v5.0.9-preview](https://github.com/moyashimisosoup/pdf-works/releases/tag/v5.0.9-preview): existing ZIP/checksum/source-notice assets pinned. Historical v5.0.8 and KOMU v0.1.30 checks remain in the prior commit. Current pins are observations, not an assertion of publisher authenticity.
+- The CI local recheck now reads the same immutable JSON pin values as the download audit, eliminating duplicated size/hash constants. No automatic moving-release selection. Latest candidate CI must pass before the current observations can be called verified.
+
+### Adoption boundary
+Use the licensed fixed action at `moyashimisosoup/app-factory/.github/actions/windows-legacy-audit@a29c0b968759c5e8faa9371e560d384cc0357ef0` only after app-specific approval. The app's own CI computes size/digest from the actual local build, uses its original checksum/ZIP, and verifies before release; no third-party binary execution or app repo write in this audit. For other apps, use the generic kit after reviewing their original identity, updater and installer format. Do not migrate an existing signed updater or create an unsigned fallback. No private repo details or private artifacts belong in this public audit.
