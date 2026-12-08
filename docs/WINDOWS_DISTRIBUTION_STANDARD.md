@@ -1,5 +1,5 @@
-# Windowsアプリ共通配布仕様 v0.1-draft
-2026-12-08 JST / 設計提案、未採用。既存アプリ変更・公開・署名契約・ライセンス変更なし。
+# Windowsアプリ共通配布仕様 v0.1 評価基準
+2026-12-08 JST / 標準開発タスク採用・評価実装統合済み。正式配布・実アプリ移行・署名契約・ライセンス変更は未承認。実装済み範囲と入口は [START HERE](WINDOWS_KIT_START_HERE.md)。下記は目標要件も含む。
 
 ## 参照証拠
 APP-034 [PR #39](https://github.com/yama-books/komu-desk/pull/39) HEAD db2b312eb5056baa1ea1fc65583cdc7f98d58547、未マージ。[CI 47925674567](https://github.com/yama-books/komu-desk/actions/runs/47925674567) 6/6成功。Windows publish、両OS core、更新ZIP互換、アウトバウンド遮断smoke、Inno Setup生成、配置拒否、HKCU・リンク、起動、再インストール、アンインストール、架空データ保全、draft asset生成を確認。[仕様](https://github.com/yama-books/komu-desk/blob/db2b312eb5056baa1ea1fc65583cdc7f98d58547/docs/INSTALLER.md)・[installer](https://github.com/yama-books/komu-desk/blob/db2b312eb5056baa1ea1fc65583cdc7f98d58547/installer/KOMU-DESK.iss)・[検査](https://github.com/yama-books/komu-desk/blob/db2b312eb5056baa1ea1fc65583cdc7f98d58547/installer/verify-installer.ps1)を読戻し。旧版保持の孤立ディレクトリ試験は成功。実際の新旧版間更新・復旧・非管理者実機GUI・組織端末ポリシー・署名は未検証。Setup NotSignedはPR報告。draftと公開を区別。preview文字列を数値VersionInfoに入れて初回失敗したため数値と表示版を分離。
@@ -30,3 +30,8 @@ Setup.exe、既存互換更新ZIP（adapter固有の場合はその形式）、�
 
 ## 設計案 #29 との整理
 PR #29は先行設計資料。実装と受入の正本候補はPR #28の本仕様・WINDOWS_DISTRIBUTION_KIT.md・WINDOWS_ADAPTER_CONTRACT.md・WINDOWS_KIT_ACCEPTANCE.mdに集約。設計重複のまま別々のコードを導入しない。実用採用前に下記の評価と外部条件を検収。
+
+## 先行設計 #29 の補足要件（未実装部分を含む）
+- 更新確認は既定OFF、手動可、適用は明示承認。ダウンロード実バイトと検証/展開/起動段階をUIで区別し、キャンセル/タイムアウト時は旧版継続。初回アンカーと直前正常版を保全。実アプリの起動ready handshake、更新と削除の排他、ディスク不足、所有権・競合の検収を行う。
+- build→依存一覧/SBOM→承認された署名→最終Setup/ZIP/manifest hash→検収→draft→別承認公開。署名で変わる最終バイトを検査する。既存アプリのdata schema、鍵更新/失効、配布元とチャンネル切替は別の移行計画を要する。
+- 共通部品は固定commit参照。全アプリへの強制自動更新や別オーナーへの署名鍵共有はしない。詳細は [権利・署名判断](WINDOWS_RIGHTS_AND_SIGNING_DECISION.md)。

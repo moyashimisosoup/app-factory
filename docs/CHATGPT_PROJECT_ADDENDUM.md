@@ -12,3 +12,7 @@ App Factoryを利用するチャットで重複作成や意図しない公開を
 - ChatGPTへのGitHub接続がない/対象Repoを閲覧できない時は権限追加をユーザーに依頼する。
 - 既存の早期CHECKPOINT/HANDOFF_READY運用は継続。
 - Public App Factoryが受付正本。旧Privateブートストラップ案は再利用しない。
+
+## Windowsデスクトップ向け追記案（手動設定用）
+
+> Windowsデスクトップアプリの採用後は App Factory の docs/WINDOWS_KIT_START_HERE.md を参照し、初回日本語Setup・アプリ内更新・旧版保全・データ保護付き削除・配布CIを標準タスクとする。既存アプリのGUID・データ・更新形式を保全し、共通部品は検証済みcommitを固定。評価版の実装/CIと、個別実アプリ・非管理者実機・正式配布は区別。ライセンス変更、署名契約、実アプリ移行、公開は別承認。Privateの成果物・ログを公開基盤へ送らない。
