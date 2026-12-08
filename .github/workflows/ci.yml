@@ -75,3 +75,31 @@ jobs:
 
       - name: Verify compiled synthetic A-to-B and rollback
         run: python scripts/verify_windows_update_fixture.py
+
+      - name: Verify shared worker with two compiled fixture apps
+        run: python scripts/verify_windows_worker_fixture.py
+      - name: Prepare explicit package action fixture
+        shell: pwsh
+        run: |
+          $root=Join-Path $env:RUNNER_TEMP 'af-windows-fixture'
+          Set-Content -LiteralPath (Join-Path $root 'allowlist.json') -Value '["Sample.exe"]' -Encoding utf8NoBOM
+      - name: Exercise reusable package action
+        uses: ./.github/actions/windows-package
+        with:
+          profile: templates/windows-distribution/app-dist.example.json
+          build-root: ${{ runner.temp }}/af-windows-fixture/payload
+          allowlist: ${{ runner.temp }}/af-windows-fixture/allowlist.json
+          output-dir: ${{ runner.temp }}/af-windows-fixture/action-package
+      - name: Verify unsigned fixture is rejected by signing policy
+        shell: pwsh
+        run: |
+          $root=Join-Path $env:RUNNER_TEMP 'af-windows-fixture'
+          $rejected=$false
+          try {
+            ./scripts/verify_windows_signatures.ps1 -Root (Join-Path $root 'payload') -Allowlist (Join-Path $root 'allowlist.json') -ExpectedSignerSha256 ('0'*64)
+          } catch {
+            if ($_.Exception.Message -notlike '*Missing valid timestamped Authenticode signature*') { throw }
+            $rejected=$true
+          }
+          if (!$rejected) { throw 'Unsigned fixture passed signed policy' }
+          Write-Host 'Unsigned PE rejected by signature gate: PASS'

@@ -1,0 +1,30 @@
+name: AF-Windows unsigned preview package
+description: Build and inspect an explicit file allowlist; no release or signing
+inputs:
+  profile:
+    description: Validated app-dist JSON
+    required: true
+  build-root:
+    description: Trusted quiescent build output directory
+    required: true
+  allowlist:
+    description: JSON array of relative build file names
+    required: true
+  output-dir:
+    description: New output directory outside build tree
+    required: true
+runs:
+  using: composite
+  steps:
+    - shell: pwsh
+      env:
+        AF_ACTION_PATH: ${{ github.action_path }}
+        AF_PROFILE: ${{ inputs.profile }}
+        AF_BUILD: ${{ inputs.build-root }}
+        AF_ALLOWLIST: ${{ inputs.allowlist }}
+        AF_OUTPUT: ${{ inputs.output-dir }}
+      run: |
+        $ErrorActionPreference='Stop'
+        $script=Join-Path $env:AF_ACTION_PATH '../../../scripts/build_windows_package.py'
+        python $script $env:AF_PROFILE $env:AF_BUILD $env:AF_ALLOWLIST $env:AF_OUTPUT
+        if ($LASTEXITCODE -ne 0) { throw 'AF-Windows package validation failed' }
