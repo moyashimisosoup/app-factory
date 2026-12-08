@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import winreg
 import windows_dist as w
 import windows_update_core as core
 import build_windows_package as pack
@@ -57,7 +58,11 @@ class Shim {
         subprocess.run([str(iscc),"/DPublishDir="+str(payload),"/DOutputDirPath="+str(out),str(iss)],check=True,timeout=120,capture_output=True)
         setup=out/(p["app_id"]+"-Setup.exe")
         def run_setup():
-            subprocess.run([str(setup),"/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/LANG=japanese","/DIR="+str(install),"/TASKS=desktopicon"],check=True,timeout=120)
+            log=base/('setup-'+str(time.time_ns())+'.log')
+            result=subprocess.run([str(setup),"/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/LANG=japanese","/DIR="+str(install),"/TASKS=desktopicon","/LOG="+str(log)],check=False,timeout=120)
+            if result.returncode:
+                if log.exists(): print(log.read_text(encoding="utf-8-sig",errors="replace")[-10000:])
+                raise RuntimeError("Setup failed: "+str(result.returncode))
         run_setup()
         installed_worker=install/"af-update-worker.exe"
         def worker(profile_path,command,*args,expected=0):
@@ -84,18 +89,31 @@ class Shim {
         apply(build("0.1.0"));launch("0.1.0")
         apply(build("0.2.0"));launch("0.2.0")
         worker(install/"app-dist.json","rollback","--confirm");launch("0.1.0")
-        unins=next(install.glob("unins*.exe"))
-        subprocess.run([str(unins),"/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART"],check=True,timeout=120)
-        for _ in range(30):
-            if not (install/"AFLauncher.exe").exists(): break
-            time.sleep(1)
-        assert not (install/"AFLauncher.exe").exists()
+        def uninstall():
+            unins=next(install.glob("unins*.exe"))
+            subprocess.run([str(unins),"/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART"],check=True,timeout=120)
+            # Inno's temporary uninstaller can continue after the original exe exits.
+            # Do not run Setup again until all installed files and registration are gone.
+            desktop=Path(os.environ["USERPROFILE"])/"Desktop"/(p["app_id"]+".lnk")
+            menu=Path(os.environ["APPDATA"])/"Microsoft/Windows/Start Menu/Programs"/p["app_id"]/(p["app_id"]+".lnk")
+            def registered():
+                try:
+                    with winreg.OpenKey(winreg.HKEY_CURRENT_USER,"Software\\AppFactoryApps\\"+p["app_id"]) as key:
+                        winreg.QueryValueEx(key,"InstallDir")
+                    return True
+                except FileNotFoundError:
+                    return False
+            for _ in range(60):
+                if (not install.exists() or not any(install.iterdir())) and not registered() and not desktop.exists() and not menu.exists():
+                    return
+                time.sleep(1)
+            raise RuntimeError("Uninstaller has not finished removing owned files and registration")
+        uninstall()
         assert canary.read_bytes()==b"fixture"
         assert (managed/"versions/0.2.0"/p["exe"]).is_file()
         run_setup();launch("0.1.0")
         assert canary.read_bytes()==b"fixture"
-        unins=next(install.glob("unins*.exe"))
-        subprocess.run([str(unins),"/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART"],check=True,timeout=120)
+        uninstall()
         print("Installed stable launcher -> worker -> A/B/rollback -> uninstall/reinstall and data retention: PASS")
 if __name__=="__main__":
     main()
