@@ -29,6 +29,9 @@ RestartApplications=no
 OutputDir={#OutputDirPath}
 OutputBaseFilename=@@APP_ID@@-Setup
 WizardStyle=modern
+#ifdef SetupIconPath
+SetupIconFile={#SetupIconPath}
+#endif
 UninstallDisplayIcon={app}\@@EXE@@
 [Languages]
 Name: "japanese"; MessagesFile: "compiler:Languages\Japanese.isl"
