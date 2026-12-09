@@ -8,6 +8,10 @@ on:
       - "scripts/Start-AFLocalSigner.ps1"
       - "scripts/Invoke-AFLocalBuildSigning.ps1"
       - "scripts/test_af_local_build_signing.ps1"
+      - "scripts/verify_windows_signed_setup_fixture.ps1"
+      - "scripts/create_signed_setup_icon_fixture.py"
+      - "scripts/windows_icon_pack.py"
+      - "templates/windows-distribution/fixture.iss.tpl"
       - ".github/workflows/af-windows-local-signing.yml"
   workflow_dispatch:
 permissions:
@@ -15,7 +19,7 @@ permissions:
 jobs:
   local-signing-fixture:
     runs-on: windows-latest
-    timeout-minutes: 8
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
@@ -29,3 +33,10 @@ jobs:
       - name: Verify reviewed build signing for two apps and two versions
         shell: powershell
         run: ./scripts/test_af_local_build_signing.ps1
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Compile iconic fixture, sign app, build and sign actual Setup, install and uninstall
+        shell: powershell
+        run: ./scripts/verify_windows_signed_setup_fixture.ps1
