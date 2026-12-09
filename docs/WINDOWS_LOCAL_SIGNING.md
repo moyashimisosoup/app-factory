@@ -14,3 +14,6 @@
 
 参考：[New-SelfSignedCertificate](https://learn.microsoft.com/en-us/powershell/module/pki/new-selfsignedcertificate)、[Set-AuthenticodeSignature](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.security/set-authenticodesignature?view=powershell-5.1)。
 新規の自作スクリプトは既存MIT列挙範囲へ自動追加しない。再配布条件は対象ファイル単位でレビューし、別途許諾を確定する。
+
+## 簡易GUI（評価候補）
+Windows PowerShell 5.1で `scripts/Start-AFLocalSigner.ps1` を実行。証明書作成/選択、EXEの参照・単一ファイルドロップ、独立確認済みのSHA-256入力、所有確認、別名保存、署名状態表示を一画面に集約。管理端末の実行制限や信頼設定は変更しない。250MB以下、単一EXE、手動ハッシュ入力に限定。CIは画面構築のみ、実ユーザー操作は未確認。複数ファイルと非同期UIは後続。
