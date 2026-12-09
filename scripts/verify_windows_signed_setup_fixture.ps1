@@ -46,14 +46,16 @@ $setupHash=(Get-FileHash -LiteralPath $setup).Hash
 if ((Get-FileHash -LiteralPath $appSigned).Hash -ne $appHash) { throw 'Signed application changed during Setup build' }
 $allow=Join-Path $root 'production-allowlist.json'
 ConvertTo-Json -InputObject @($setupName) | Set-Content -LiteralPath $allow -Encoding utf8
-$rejected=$false
-try {
-    & "$PSScriptRoot\verify_windows_signatures.ps1" -Root (Split-Path -Parent $setup) -Allowlist $allow -ExpectedSignerSha256 ('0'*64)
-} catch {
-    if ($_.Exception.Message -notlike '*Missing valid timestamped Authenticode signature*') { throw }
-    $rejected=$true
-}
-if (!$rejected) { throw 'Local evaluation Setup passed production gate' }
+# Production gate requires PowerShell 7. Run its original implementation in that
+# runtime; a crash or missing parameter is NOT a successful policy rejection.
+$gate=Join-Path $PSScriptRoot 'verify_windows_signatures.ps1'
+$gateRoot=Split-Path -Parent $setup
+$gateOut=Join-Path $root 'gate.stdout.txt'
+$gateErr=Join-Path $root 'gate.stderr.txt'
+$pwsh=(Get-Command pwsh -CommandType Application -ErrorAction Stop).Source
+$gateProcess=Start-Process -FilePath $pwsh -ArgumentList @('-NoProfile','-NonInteractive','-File',('"'+$gate+'"'),'-Root',('"'+$gateRoot+'"'),'-Allowlist',('"'+$allow+'"'),'-ExpectedSignerSha256',('0'*64)) -RedirectStandardOutput $gateOut -RedirectStandardError $gateErr -PassThru
+if (!$gateProcess.WaitForExit(30000)) { $gateProcess.Kill(); throw 'Production signature gate timeout' }
+if ($gateProcess.ExitCode -eq 0 -or (Get-Content -LiteralPath $gateErr -Raw) -notlike '*Missing valid timestamped Authenticode signature*') { throw 'Expected explicit production trust policy rejection' }
 $target=Join-Path $env:LOCALAPPDATA "Programs\$app"
 $data=Join-Path $env:LOCALAPPDATA "$app\data"
 $menu=Join-Path ([Environment]::GetFolderPath('Programs')) "$app\$app.lnk"
