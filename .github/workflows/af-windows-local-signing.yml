@@ -1,0 +1,27 @@
+name: AF-Windows local signing fixture
+on:
+  pull_request:
+    paths:
+      - "scripts/New-AFLocalSigningCertificate.ps1"
+      - "scripts/Sign-AFLocalExecutableCopy.ps1"
+      - "scripts/test_af_local_signing.ps1"
+      - "scripts/Start-AFLocalSigner.ps1"
+      - ".github/workflows/af-windows-local-signing.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  local-signing-fixture:
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test local signing with an isolated unsigned fixture
+        shell: powershell
+        run: ./scripts/test_af_local_signing.ps1
+
+      - name: Construct signer GUI without creating certificates or signing
+        shell: powershell
+        run: ./scripts/Start-AFLocalSigner.ps1 -Smoke
