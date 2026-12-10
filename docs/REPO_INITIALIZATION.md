@@ -52,3 +52,5 @@
 [Windows Kit START HERE](WINDOWS_KIT_START_HERE.md) を最初に参照。初回Setup、アプリ内更新、旧版保全、データ保護付き削除、配布CIをロードマップへ含める。Web/PWAのみは対象外。例外は理由と本人承認を記録。既存アプリはGUID、パス、更新契約を維持。
 
 新規アプリの設定・検収生成は [検収レコード](WINDOWS_ADOPTION_EVIDENCE.md) を参照。固定kit commit、固定app commit、架空データのみで評価。生成器は新規ディレクトリにだけ書き込む。正式導入・コード複製・署名・公開には権利確認と各承認が必要。Repo生成用PATの権限は変更しない。
+
+新規Windowsでは [標準配布ビルド入口](WINDOWS_NEW_APP_BUILD.md) を初期設計に取り込み、本体/署名/Setup/更新のタスクを必須にする。ローカル評価と正式公開の条件を混同しない。
