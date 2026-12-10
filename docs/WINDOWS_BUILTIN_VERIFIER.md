@@ -1,0 +1,5 @@
+# AF-Windows 標準Windows署名検証ランタイム（評価候補）
+
+PR #44のPython/Tk同梱SetupはPowerShell 7を必要としていた。この候補は既存のCMS・Authenticode検証スクリプトをWindows標準PowerShell 5.1でも利用できるようにする。署名・証明書pin・コード署名EKU・チェーン・失効・タイムスタンプ要件は変更しない。Windowsの実行制限を迂回しない。PATH上のpwshを探さずGetSystemDirectoryWから標準exeを指定、同梱した二つの検査スクリプトだけを呼び出す。実行環境が欠落/禁止されていたら停止する。
+
+Hosted CIで従来PowerShell 7経路に加え、同じ実CMS署名を5.1で誤pin・未信頼・改変拒否、実unsigned EXEを組込みruntimeで拒否、単一配列と不正型を検査。GUI EXEの構築試験は従来維持。正式署名providerでの正の検証、一般利用者のPCで追加ソフト不要の確認、コンパクトなネイティブSetup、固定信頼設定とランチャー登録、実機およびBasic連携は未完。PowerShellの実行が組織ポリシー等で禁止されている環境は非対応。新規・変更コードのMIT適用は別レビュー。

@@ -23,6 +23,18 @@ try {
         $encoded=$cms.Encode()
         [IO.File]::WriteAllBytes($signature,$encoded)
         $pin=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($cert.RawData))
+        # Verify the same real CMS through the built-in Windows runtime.
+        $native=Join-Path ([Environment]::SystemDirectory) 'WindowsPowerShell\v1.0\powershell.exe'
+        $gate=Join-Path $PSScriptRoot 'verify_windows_manifest.ps1'
+        function NativeReject([string]$expectedPin,[string]$expectedMessage) {
+            $PSNativeCommandUseErrorActionPreference=$false
+            $output=(& $native -NoProfile -NonInteractive -File $gate -Manifest $manifest -Signature $signature -ExpectedSignerSha256 $expectedPin 2>&1 | Out-String)
+            if ($LASTEXITCODE -eq 0 -or $output -notlike "*$expectedMessage*") {
+                throw "Built-in Windows CMS did not reject for the expected reason: $output"
+            }
+        }
+        NativeReject ('0'*64) 'Unexpected manifest signing certificate'
+        NativeReject $pin 'chain is not trusted'
         # Prove a real detached cryptographic signature is valid in isolation.
         $test=[Security.Cryptography.Pkcs.SignedCms]::new([Security.Cryptography.Pkcs.ContentInfo]::new($bytes),$true)
         $test.Decode($encoded);$test.CheckSignature($true)
@@ -35,6 +47,7 @@ try {
         catch { if ($_.Exception.Message -notlike '*chain is not trusted*') { throw };$rejected=$true }
         if (!$rejected) { throw 'Untrusted self-signed certificate accepted' }
         [IO.File]::WriteAllBytes($manifest,[Text.Encoding]::UTF8.GetBytes('{"fictional":"changed"}'))
+        NativeReject $pin 'Manifest cryptographic signature verification failed'
         $bad=[Security.Cryptography.Pkcs.SignedCms]::new([Security.Cryptography.Pkcs.ContentInfo]::new([IO.File]::ReadAllBytes($manifest)),$true)
         $bad.Decode($encoded)
         $rejected=$false
@@ -43,3 +56,7 @@ try {
         Write-Host 'Detached CMS cryptographic fixture / wrong signer / untrusted chain / modified bytes: PASS'
     } finally {$cert.Dispose()}
 } finally {$rsa.Dispose()}
+
+# All assertions above passed. Native negative cases deliberately returned nonzero;
+# do not propagate their expected exit code as the fixture's exit code.
+exit 0

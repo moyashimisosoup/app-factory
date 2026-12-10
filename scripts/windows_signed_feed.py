@@ -9,13 +9,13 @@ import json
 import os
 from pathlib import Path
 import re
-import shutil
 import subprocess
 import sys
 
 import windows_dist as w
 import windows_update_core as core
 import windows_public_feed as feed
+import windows_verifier_runtime as runtime
 
 MAX_SIGNATURE = 262144
 PIN = re.compile(r"[0-9a-f]{64}")
@@ -46,14 +46,9 @@ def manifest_digest(manifest):
 def verify_cms(manifest, signature, expected_pin):
     """Use the existing production chain/EKU/cryptographic gate without bypass."""
     w.need(os.name == "nt", "Windows CMS verification required.")
-    pwsh = shutil.which("pwsh")
-    w.need(pwsh is not None, "Trusted local PowerShell 7 is required.")
-    gate = Path(__file__).resolve().with_name("verify_windows_manifest.ps1")
-    w.need(gate.is_file(), "CMS gate unavailable.")
-    result = subprocess.run([pwsh, "-NoProfile", "-NonInteractive", "-File", str(gate),
-                             "-Manifest", str(manifest), "-Signature", str(signature),
-                             "-ExpectedSignerSha256", expected_pin],
-                            capture_output=True, timeout=90, check=False)
+    result = runtime.run_gate("verify_windows_manifest.ps1",
+                              ["-Manifest", manifest, "-Signature", signature,
+                               "-ExpectedSignerSha256", expected_pin], timeout=90)
     w.need(result.returncode == 0, "Manifest CMS trust verification failed.")
     digest = result.stdout.strip().decode("ascii")
     w.need(PIN.fullmatch(digest) and digest == manifest_digest(manifest),
