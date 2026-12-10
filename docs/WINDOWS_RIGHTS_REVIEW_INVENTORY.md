@@ -74,3 +74,7 @@
 - 比較後に追加されるコードは自動的にこの候補一覧や許諾へ含まれない。許諾範囲を更新する際は最新対象commitとblobを再照合。
 
 差分一覧作成元: https://github.com/moyashimisosoup/app-factory/compare/a3c305f207b3dd64a675352b46f4275344d65b3a...f1fafe287d9330d5ba454ea4d9f81cdd7917c12e
+
+## 2026-12-11 owner decision
+
+The owner has expressly authorized scoped MIT for the original rights-held contributions in the 51 exact blobs above, and Basic synchronization and CI within that scope. The active grant is recorded in [WINDOWS_LICENSE_SCOPE.md](WINDOWS_LICENSE_SCOPE.md). The historical candidate wording above is retained for the review trail. No paid services or blanket license expansion. Exact blob match at `2e2b5631c367dabf07cc6eb50e43ade84f3a62d6` confirmed; no third-party rights or production distribution approval implied.
