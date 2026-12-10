@@ -114,7 +114,7 @@ def prepare(profile, policy, managed_root, output, *, confirm_network=False, pro
         return {"status": "no-eligible-newer-release", "previous_high_water": current,
                 "installation_authorized": False, "production_eligible": False}
     report("authenticating-and-downloading", version=target["version"])
-    signed.download(target, policy, current, output, confirm_network=True)
+    signed.download(target, policy, current, output, confirm_network=True, progress=progress)
     report("rechecking-before-handoff", version=target["version"])
     result = recheck(target, policy, managed_root, output)
     w.need(result["previous_high_water"] == current, "Installed version changed; retry.")

@@ -61,7 +61,7 @@ def verify_cms(manifest, signature, expected_pin):
     return digest
 
 
-def download(profile, policy, current_version, output, *, confirm_network=False):
+def download(profile, policy, current_version, output, *, confirm_network=False, progress=None):
     f = validate_policy(profile, policy)
     w.need(confirm_network is True, "Explicit network confirmation required.")
     current = w.version(current_version)
@@ -80,15 +80,19 @@ def download(profile, policy, current_version, output, *, confirm_network=False)
 
     def get(item):
         path = output / item["name"]
+        def notify(done,total):
+            if progress:
+                progress("downloading-bytes", asset=item["name"], received=done, total=total)
         feed.stream(prefix + item["name"], feed.ASSET_HOSTS, item["size"],
                     destination=path, expected_size=item["size"],
-                    expected_sha=item["sha256"], timeout=120)
+                    expected_sha=item["sha256"], timeout=120, progress=notify if progress else None)
         return path
 
     # Remote API digests verify transport only. The independent CMS pin and
     # certificate chain authenticate exact manifest bytes BEFORE archive download.
     manifest = get(info["manifest"])
     signature = get(sig)
+    if progress: progress("verifying-manifest-signature")
     digest = verify_cms(manifest, signature, policy["manifest_signer_sha256"])
     w.need(isinstance(digest, str) and PIN.fullmatch(digest)
            and digest == info["manifest"]["sha256"] and digest == manifest_digest(manifest),
@@ -100,6 +104,7 @@ def download(profile, policy, current_version, output, *, confirm_network=False)
     w.need(m["filename"] == archive_meta["name"] and m["size"] == archive_meta["size"]
            and m["sha256"] == archive_meta["sha256"], "Signed archive metadata mismatch.")
     archive = get(archive_meta)
+    if progress: progress("verifying-downloaded-package")
     w.inspect_package(profile, m, archive, current_version)
     w.need(manifest_digest(manifest) == digest, "Manifest changed during download.")
     # This receipt is NOT a reusable trust token or permission to install.
