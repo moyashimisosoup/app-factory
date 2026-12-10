@@ -43,13 +43,14 @@ class RestrictedRedirect(HTTPRedirectHandler):
         guard(newurl,self.hosts)
         return super().redirect_request(req,fp,code,msg,headers,newurl)
 
-def stream(url,hosts,max_bytes,*,destination=None,expected_size=None,expected_sha=None,timeout=60):
+def stream(url,hosts,max_bytes,*,destination=None,expected_size=None,expected_sha=None,timeout=60,progress=None):
     guard(url,hosts)
     deadline=time.monotonic()+timeout
     req=Request(url,headers={"User-Agent":"AppFactory-Windows-Preview","Accept":"application/vnd.github+json" if hosts==API_HOSTS else "application/octet-stream","Accept-Encoding":"identity"})
     h=hashlib.sha256();total=0;buf=bytearray()
     out=None
     try:
+        if progress: progress(0,expected_size)
         if destination is not None: out=Path(destination).open("xb")
         with build_opener(RestrictedRedirect(hosts)).open(req,timeout=10) as res:
             guard(res.geturl(),hosts)
@@ -62,6 +63,7 @@ def stream(url,hosts,max_bytes,*,destination=None,expected_size=None,expected_sh
                 h.update(chunk)
                 if out is not None: out.write(chunk)
                 else: buf.extend(chunk)
+                if progress: progress(total,expected_size)
         if expected_size is not None: w.need(total==expected_size,"Download size mismatch.")
         if expected_sha is not None: w.need(h.hexdigest()==expected_sha,"Download SHA256 mismatch.")
         return bytes(buf) if out is None else {"size":total,"sha256":h.hexdigest()}
