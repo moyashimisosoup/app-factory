@@ -135,3 +135,21 @@ jobs:
           if (!$p.WaitForExit(60000)) { $p.Kill(); throw 'Setup UI construction timeout' }
           if ($p.ExitCode -ne 0) { throw 'Setup UI construction failed' }
           Write-Host 'Bundled Python GUI smoke PASS; built-in Windows PowerShell candidate used for real verification'
+
+      - name: Build app-specific Setup with embedded reviewed policy
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $out=Join-Path $env:RUNNER_TEMP 'af-fixed-setup'
+          New-Item -ItemType Directory -Path $out | Out-Null
+          python scripts/render_windows_fixed_setup.py --config templates/windows-distribution/fixed-setup.example.json --output "$out/entry.py"
+          if ($LASTEXITCODE -ne 0) { throw 'Fixed policy rendering failed' }
+          python -m PyInstaller --noconfirm --clean --onefile --windowed --name Sample-Setup --paths "$($PWD.Path)/scripts" --distpath "$out/dist" --workpath "$out/build" --specpath "$out" --add-data "$($PWD.Path)/scripts/verify_windows_manifest.ps1;." --add-data "$($PWD.Path)/scripts/verify_windows_signatures.ps1;." "$out/entry.py"
+          if ($LASTEXITCODE -ne 0) { throw 'Fixed Setup build failed' }
+          $exe="$out/dist/Sample-Setup.exe"
+          $owned=Join-Path $env:LOCALAPPDATA 'AppFactoryEvaluation\sample-fixed-setup'
+          if (Test-Path -LiteralPath $owned) { throw 'Unexpected fixture collision' }
+          $p=Start-Process -FilePath $exe -ArgumentList '--smoke' -PassThru
+          if (!$p.WaitForExit(60000)) { $p.Kill(); throw 'Fixed Setup smoke timeout' }
+          if ($p.ExitCode -ne 0 -or (Test-Path -LiteralPath $owned)) { throw 'Fixed Setup smoke failed or changed managed root' }
+          Write-Host "Fixed app-specific Setup smoke PASS; bytes=$((Get-Item -LiteralPath $exe).Length)"
