@@ -30,3 +30,5 @@ python scripts/windows_release_review.py --config REVIEWED_CONFIG --bootstrap-po
 6. Web側は [Pages Actions標準](PAGES_ACTIONS_DEFAULT.md) がmain済み。専用管理credentialの設定と承認済み実対象のSource読戻し・デプロイURL検収が未完。
 
 この文書は契約・ライセンス変更・公開・既存アプリ移行を承認しない。追加実装の権利範囲は未確定。
+
+後続ソースの機械的な差分照合は [権利確認台帳](WINDOWS_RIGHTS_REVIEW_INVENTORY.md) に集約した。オーナーの追加許諾・第三者由来レビューが完了していないため、既存限定MITの範囲は変えていない。

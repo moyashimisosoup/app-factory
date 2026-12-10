@@ -30,3 +30,6 @@
 
 ## 現行の新規アプリ向け評価入口（2026-12-11）
 PR #47〜#51 の統合基盤を使用する [新規Windows標準配布ビルド](WINDOWS_NEW_APP_BUILD.md) を追加。実装基準commit `3f03293681cd914422b4d05681436696d79bd8bf` は一括Setupと本体CMSの統合地点。採用時はこの後の一括入口の実装commitと最終CIを照合。上記2026-12-08の基準は歴史的な証跡。正式チャネル・正式公開・権利範囲拡張を意味しない。
+
+## 正式配布への移行入口
+新規一括ビルド入口の統合commitは `eebe96f06e8f99947785f7414c40e262a74f780a`。統合後CI [48633628505](https://github.com/moyashimisosoup/app-factory/actions/runs/48633628505) と [48633628544](https://github.com/moyashimisosoup/app-factory/actions/runs/48633628544) 成功。正式採用前は [最終署名候補検査とprovider選定](WINDOWS_RELEASE_TRANSITION.md)・[後続権利確認台帳](WINDOWS_RIGHTS_REVIEW_INVENTORY.md) を参照する。これは正式リリースの発行ではない。
