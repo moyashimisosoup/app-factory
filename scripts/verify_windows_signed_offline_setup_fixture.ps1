@@ -26,7 +26,7 @@ function Build([string]$ver){
     $cs=Join-Path $dir 'Sample.cs'
     [IO.File]::WriteAllText($cs,('public class Sample {{ public static int Main(string[] args) {{ if(args.Length==1 && args[0]=="--af-update-smoke") System.Console.WriteLine("AF-WINDOWS-SMOKE-OK"); else System.Console.WriteLine("{0}"); return 0; }} }}' -f $ver))
     $exe=Join-Path $raw $p.exe
-    & $csc /nologo /target:exe "/win32icon:$ico" "/out:$exe" $cs
+    & $csc /nologo /target:exe "/win32icon:$ico" "/out:$exe" $cs | Out-Host
     if ($LASTEXITCODE -ne 0) { throw 'Sample compile failed' }
     $plan=Join-Path $dir 'reviewed.json'
     [IO.File]::WriteAllText($plan,(@{app_id=$p.app_id;version=$ver;files=@(@{name=$p.exe;sha256=(Hash $exe)})}|ConvertTo-Json -Depth 4),[Text.UTF8Encoding]::new($false))
@@ -41,14 +41,15 @@ $record=& "$PSScriptRoot\Build-AFWindowsOfflineSetup.ps1" @a @argsSetup -Confirm
 $r=Get-Content -LiteralPath $record -Raw | ConvertFrom-Json
 if ($r.production_eligible -ne $false -or $r.publication_authorized -ne $false -or (Hash $r.setup.path) -ne $r.setup.sha256 -or (Get-AuthenticodeSignature -LiteralPath $r.setup.path).SignerCertificate.Thumbprint -ne $cert.Thumbprint) { throw 'Setup receipt mismatch' }
 $install=Join-Path $env:LOCALAPPDATA ('Programs\'+$p.app_id)
-$home=Join-Path $env:LOCALAPPDATA $p.app_id
-$managed=Join-Path $home 'managed'
+$appHome=Join-Path $env:LOCALAPPDATA $p.app_id
+$managed=Join-Path $appHome 'managed'
 $key='HKCU:\Software\AppFactoryApps\'+$p.app_id
+$arp='HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{'+$p.installer_guid+'}_is1'
 $desktop=Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) ($p.app_id+'.lnk')
 $menu=Join-Path ([Environment]::GetFolderPath('Programs')) ($p.app_id+'\'+$p.app_id+'.lnk')
-foreach($path in @($install,$home,$key,$desktop,$menu)){ if(Test-Path -LiteralPath $path){throw 'Fixture collision'} }
-New-Item -ItemType Directory -Path (Join-Path $home 'data') -Force | Out-Null
-$canary=Join-Path $home 'data\keep.txt'
+foreach($path in @($install,$appHome,$key,$arp,$desktop,$menu)){ if(Test-Path -LiteralPath $path){throw 'Fixture collision'} }
+New-Item -ItemType Directory -Path (Join-Path $appHome 'data') -Force | Out-Null
+$canary=Join-Path $appHome 'data\keep.txt'
 [IO.File]::WriteAllText($canary,'fictional data')
 $keep=Hash $canary
 function Run-Setup {
@@ -60,13 +61,15 @@ function Launch([string]$ver){
     $res=& (Join-Path $install 'AFLauncher.exe')
     if ($LASTEXITCODE -ne 0 -or ($res -join '').Trim() -ne $ver){throw "Launch failed: $ver"}
     $file=Join-Path $managed ('versions\'+$ver+'\'+$p.exe)
-    if ((Get-AuthenticodeSignature -LiteralPath $file).SignerCertificate.Thumbprint -ne $cert.Thumbprint -or (Hash $canary) -ne $keep){throw 'Signed app or data mismatch'}
+    $expected=if($ver -eq '0.1.0'){Join-Path $out ('app-payload\signed\'+$p.exe)}else{Join-Path $root ('B-package\signed\'+$p.exe)}
+    if ((Hash $file) -ne (Hash $expected) -or (Get-AuthenticodeSignature -LiteralPath $file).SignerCertificate.Thumbprint -ne $cert.Thumbprint -or (Hash $canary) -ne $keep){throw 'Signed app or data mismatch'}
 }
 Run-Setup
 Launch '0.1.0'
-foreach($path in @($desktop,$menu,$key,(Join-Path $install 'AF-WINDOWS-MIT.txt'),(Join-Path $install 'dependency-notice.txt'))){if(!(Test-Path -LiteralPath $path)){throw 'Registration or notice missing'}}
+foreach($path in @($desktop,$menu,$key,$arp,(Join-Path $install 'AF-WINDOWS-MIT.txt'),(Join-Path $install 'dependency-notice.txt'))){if(!(Test-Path -LiteralPath $path)){throw 'Registration or notice missing'}}
 foreach($file in @('AFLauncher.exe','af-update-worker.exe')){
-    if((Get-AuthenticodeSignature -LiteralPath (Join-Path $install $file)).SignerCertificate.Thumbprint -ne $cert.Thumbprint){throw 'Installed runtime signer mismatch'}
+    $entry=$r.bundled_files|Where-Object {$_.name -ceq $file}
+    if((Hash (Join-Path $install $file)) -ne $entry.sha256 -or (Get-AuthenticodeSignature -LiteralPath (Join-Path $install $file)).SignerCertificate.Thumbprint -ne $cert.Thumbprint){throw 'Installed runtime signer or byte mismatch'}
 }
 $b=Build '0.2.0'
 $bo=Join-Path $root 'B-package'
@@ -87,7 +90,7 @@ if(!$unins){throw 'Uninstaller missing'}
 $proc=Start-Process -FilePath $unins.FullName -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART') -PassThru
 if(!$proc.WaitForExit(120000)){$proc.Kill();throw 'Uninstall timeout'}
 if($proc.ExitCode -ne 0){throw 'Uninstall failed'}
-for($j=0;$j -lt 60 -and ((Test-Path -LiteralPath (Join-Path $install 'AFLauncher.exe')) -or (Test-Path -LiteralPath $key) -or (Test-Path -LiteralPath $desktop) -or (Test-Path -LiteralPath $menu));$j++){Start-Sleep -Seconds 1}
-foreach($path in @((Join-Path $install 'AFLauncher.exe'),$key,$desktop,$menu)){if(Test-Path -LiteralPath $path){throw 'Owned registration remains'}}
+for($j=0;$j -lt 60 -and ((Test-Path -LiteralPath (Join-Path $install 'AFLauncher.exe')) -or (Test-Path -LiteralPath $key) -or (Test-Path -LiteralPath $arp) -or (Test-Path -LiteralPath $desktop) -or (Test-Path -LiteralPath $menu));$j++){Start-Sleep -Seconds 1}
+foreach($path in @((Join-Path $install 'AFLauncher.exe'),$key,$arp,$desktop,$menu)){if(Test-Path -LiteralPath $path){throw 'Owned registration remains'}}
 if((Hash $canary) -ne $keep -or !(Test-Path -LiteralPath (Join-Path $managed ('versions\0.2.0\'+$p.exe)))){throw 'Uninstall lost data/version'}
 Write-Host "Own-use signed offline Setup install/launch/A-B/reinstall/rollback/uninstall and data preservation PASS; Setup bytes=$($r.setup.size)"
