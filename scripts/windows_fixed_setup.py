@@ -38,6 +38,16 @@ def local_appdata():
             ole.CoTaskMemFree(result)
 
 
+# Reserved only by the new AF evaluation app contract. The cooperating
+# foreground app returns this after saving and closing all of its files.
+UPDATE_REQUEST_EXIT = 0xAF51
+
+def launch_or_request_update(profile, pin, managed):
+    # install.launch keeps the lock for the actual foreground process lifetime.
+    # The context has exited before this result is acted upon.
+    result = install.launch(profile, pin, managed, confirm_launch=True)
+    return None if result == UPDATE_REQUEST_EXIT else result
+
 def main(config, argv=None):
     p = argparse.ArgumentParser(description=__doc__)
     modes = p.add_mutually_exclusive_group()
@@ -63,7 +73,11 @@ def main(config, argv=None):
     if a.launch:
         try:
             managed, _ = fixed.check_owned(config, local)
-            return install.launch(profile, pin, managed, confirm_launch=True)
+            result = launch_or_request_update(profile, pin, managed)
+            if result is not None:
+                return result
+            # An explicit in-app request opens the GUI; it does not grant
+            # network or install consent. The user still confirms in Setup.
         except Exception:
             root = tk.Tk()
             root.withdraw()
