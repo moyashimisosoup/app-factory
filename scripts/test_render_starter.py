@@ -56,6 +56,19 @@ class StarterTests(unittest.TestCase):
                 starter.write_new_directory(dest, self.make(app_name="new name"))
             self.assertEqual((dest / "README.md").read_text(encoding="utf-8"), "CUSTOM")
 
+    def test_approved_public_pages_adds_default_actions_workflow(self):
+        files = self.make(visibility="public", pages_approved=True)
+        y = files[starter.PAGES_WORKFLOW]
+        self.assertEqual(len(files), 5)
+        self.assertIn("actions/deploy-pages@v4", y)
+        self.assertIn("pages: write", y)
+        self.assertIn("id-token: write", y)
+        self.assertIn("path: _site", y)
+        self.assertNotIn("enablement: true", y)
+        self.assertNotIn(starter.PAGES_WORKFLOW, self.make(visibility="public"))
+        with self.assertRaises(ValueError):
+            self.make(pages_approved=True)
+
     def test_renders_without_network_or_local_repo(self):
         result = self.make()
         self.assertEqual(len(result), 4)

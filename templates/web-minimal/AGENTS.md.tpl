@@ -9,6 +9,7 @@
 - 重要な変更は小さなPR・CI検証の後にmainへ反映する。
 - APIキー、秘密情報、個人情報、学校・非公開セッション情報をソースや公開Issueに含めない。
 - App Factoryの作成専用トークンをこのRepoの初期化や書込みに流用しない。
+- GitHub Pagesを公開する承認後はSourceをGitHub Actionsに設定し、workflow追加・設定読戻し・デプロイ・公開URL確認を区別する。未承認のPages有効化は禁止。
 - READMEとdocs/ROADMAP.mdは短く保ち、次の1操作を残す。
 - Session Deck全体台帳に正式採用したAPP-IDを登録するときは、最新情報と重複を照合する。
 

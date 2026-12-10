@@ -26,6 +26,7 @@
 - Actions失敗時は実Repoの有無・可視性を先に照合し、同一Issueのラベルを勝手に付け直さない。[復旧手順](docs/INCIDENT_RUNBOOK.md)。
 - GitHub Actions Secretに保存するPATの実際の期限はGitHub画面で確認し、期限前更新は所有者が行う。Secretの値は取得・表示しない。
 - Repo生成後のスターターは[初期化手順](docs/REPO_INITIALIZATION.md)に従い、テンプレートを必要な場合だけ使う。作成専用PATを既存Repoの内容編集に使わない。
+- 新規WebアプリのPages公開は承認後に [GitHub Actions標準公開手順](docs/PAGES_ACTIONS_DEFAULT.md) を適用し、Source=GitHub Actionsの設定読戻し・実デプロイ・URL確認を区別する。未承認の公開や既存方式の無断変更はしない。作成専用PATの権限は拡大しない。
 - Session Deckの台帳は最新情報と公開可否を照合してから更新。試験用Repoを新アプリとして二重登録しない。
 
 運用の正本は [README.md](README.md)。初期歴史資料は [Session Deck](https://github.com/moyashimisosoup/session-deck/blob/main/docs/APP_FACTORY_LAUNCH_PLAN.md)。
