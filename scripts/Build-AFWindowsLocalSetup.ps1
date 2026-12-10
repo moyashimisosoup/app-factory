@@ -31,8 +31,7 @@ if ((Get-Item -LiteralPath $configPath).Length -gt 65536 -or (Get-Item -LiteralP
 $out=[IO.Path]::GetFullPath($ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputDirectory))
 $null=Plain ([IO.Path]::GetDirectoryName($out)) $true
 if (Test-Path -LiteralPath $out) { throw 'Choose a fresh output directory' }
-$python=(Get-Command python -CommandType Application -ErrorAction Stop).Source
-$csc=Join-Path ([Environment]::SystemDirectory) '..\Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+$python=(Get-Command python -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
 $csc=Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 $iscc=Join-Path ([Environment]::GetEnvironmentVariable('ProgramFiles(x86)')) 'Inno Setup 6\ISCC.exe'
 foreach ($tool in @($python,$csc,$iscc)) { if (!(Test-Path -LiteralPath $tool -PathType Leaf)) { throw 'Reviewed build tooling unavailable' } }
@@ -57,7 +56,7 @@ function Run-Python([string[]]$arguments) {
 $entry=Join-Path $out 'entry.py'
 Run-Python @((Join-Path $PSScriptRoot 'render_windows_fixed_setup.py'),'--config',$localConfig,'--output',$entry)
 # Validate wrapper GUID before signing any generated file.
-Run-Python @('-c','import sys; sys.path.insert(0,sys.argv[1]); import render_windows_registration as r, windows_dist as w; r.wrapper_profile(w.read_json(sys.argv[2]),sys.argv[3])',$PSScriptRoot,$localConfig,$WrapperGuid)
+Run-Python @((Join-Path $PSScriptRoot 'derive_windows_bootstrap_policy.py'),'--config',$localConfig,'--check-wrapper-guid',$WrapperGuid)
 $rawController=Join-Path $out 'controller-raw'
 $rawWrapper=Join-Path $out 'wrapper-raw'
 $rawBootstrap=Join-Path $out 'bootstrap-raw'

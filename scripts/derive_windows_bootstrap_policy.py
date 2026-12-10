@@ -23,9 +23,16 @@ def derive(config, wrapper, signer_pin):
 def main(argv=None):
     p=argparse.ArgumentParser(description=__doc__)
     for name in ("config","wrapper","output"):
-        p.add_argument("--"+name,type=Path,required=True)
-    p.add_argument("--signer-sha256",required=True)
+        p.add_argument("--"+name,type=Path,required=(name=="config"))
+    p.add_argument("--signer-sha256")
+    p.add_argument("--check-wrapper-guid")
     a=p.parse_args(argv)
+    if a.check_wrapper_guid:
+        import render_windows_registration as registration
+        registration.wrapper_profile(w.read_json(a.config),a.check_wrapper_guid)
+        return 0
+    if not all((a.wrapper,a.output,a.signer_sha256)):
+        p.error('wrapper, output and signer SHA-256 required')
     result=derive(w.read_json(a.config),a.wrapper,a.signer_sha256)
     with a.output.open("x",encoding="utf-8") as f:
         json.dump(result,f,ensure_ascii=True,sort_keys=True)
