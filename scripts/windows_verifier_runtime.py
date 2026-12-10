@@ -33,7 +33,11 @@ def run_gate(name, args, *, timeout):
         import ctypes
         if not ctypes.windll.kernel32.SetDllDirectoryW(None):
             raise OSError("Cannot reset frozen DLL search path.")
+    # A parent pwsh process can export PSModulePath for PowerShell 7.
+    # Keep only the built-in Desktop modules for this child, never user modules.
+    env = {k: v for k, v in os.environ.items() if k.upper() != "PSMODULEPATH"}
+    env["PSModulePath"] = str(shell.parent / "Modules")
     return subprocess.run([str(shell), "-NoProfile", "-NonInteractive", "-File",
                            str(gate), *[str(arg) for arg in args]],
                           capture_output=True, timeout=timeout, check=False,
-                          creationflags=subprocess.CREATE_NO_WINDOW)
+                          creationflags=subprocess.CREATE_NO_WINDOW, env=env)

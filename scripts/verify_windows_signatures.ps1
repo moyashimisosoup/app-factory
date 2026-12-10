@@ -7,6 +7,9 @@ param(
     [Parameter(Mandatory=$true)][ValidatePattern('^[0-9a-fA-F]{64}$')][string]$ExpectedSignerSha256
 )
 $ErrorActionPreference='Stop'
+if ($PSVersionTable.PSEdition -eq 'Desktop') {
+    Import-Module (Join-Path $PSHOME 'Modules\Microsoft.PowerShell.Security\Microsoft.PowerShell.Security.psd1') -ErrorAction Stop
+}
 $resolved=(Resolve-Path -LiteralPath $Root).ProviderPath
 $rootItem=Get-Item -LiteralPath $resolved -Force
 if (!$rootItem.PSIsContainer -or ($rootItem.Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw 'Unsafe signing root' }
