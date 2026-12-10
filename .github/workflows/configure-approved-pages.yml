@@ -1,0 +1,63 @@
+name: Configure approved Pages source
+on:
+  workflow_dispatch:
+    inputs:
+      owner:
+        description: Approved public repository owner
+        type: choice
+        options:
+          - moyashimisosoup
+          - yama-books
+        required: true
+      repo:
+        description: Approved public repository slug
+        required: true
+        type: string
+      repo_id:
+        description: Reviewed numeric repository ID
+        required: true
+        type: string
+      commit:
+        description: Reviewed default branch HEAD (40 hex)
+        required: true
+        type: string
+      approval:
+        description: Confirm Pages publication by entering OWNER/REPO
+        required: true
+        type: string
+      legacy_switch:
+        description: Separately approved existing legacy source migration
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  configure:
+    if: ${{ github.repository == 'moyashimisosoup/app-factory' && github.ref == 'refs/heads/main' && github.actor == 'moyashimisosoup' }}
+    environment: af-pages-admin
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Configure and read back approved public Pages source
+        env:
+          AF_PAGES_ADMIN_TOKEN: ${{ secrets.AF_PAGES_ADMIN_TOKEN }}
+          AF_OWNER: ${{ inputs.owner }}
+          AF_REPO: ${{ inputs.repo }}
+          AF_REPO_ID: ${{ inputs.repo_id }}
+          AF_COMMIT: ${{ inputs.commit }}
+          AF_APPROVAL: ${{ inputs.approval }}
+          AF_LEGACY_SWITCH: ${{ inputs.legacy_switch }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          args=(--owner="$AF_OWNER" --repo="$AF_REPO" --repo-id="$AF_REPO_ID" --commit="$AF_COMMIT" --approve-publication="$AF_APPROVAL")
+          if [[ "$AF_LEGACY_SWITCH" == "true" ]]; then
+            args+=(--allow-legacy-switch)
+          fi
+          python scripts/configure_pages_actions.py "${args[@]}"
