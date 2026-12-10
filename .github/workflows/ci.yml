@@ -165,3 +165,7 @@ jobs:
       - name: Build complete icon and local-signature Setup recipe
         shell: powershell
         run: ./scripts/verify_windows_complete_recipe_fixture.ps1
+
+      - name: Build signed offline Setup and verify installed lifecycle
+        shell: powershell
+        run: ./scripts/verify_windows_signed_offline_setup_fixture.ps1
