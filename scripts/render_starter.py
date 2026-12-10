@@ -15,6 +15,7 @@ TEMPLATE_PATHS = (
     "index.html",
     "docs/ROADMAP.md",
 )
+PAGES_WORKFLOW = ".github/workflows/pages.yml"
 REPO_NAME = re.compile(r"^[a-z][a-z0-9-]{2,48}[a-z0-9]$")
 PLACEHOLDER = re.compile(r"%%[A-Z_]+%%")
 
@@ -39,9 +40,11 @@ def validate(app_name: str, repo_name: str, description: str, visibility: str) -
             raise ValueError("Control characters are not allowed.")
 
 
-def render(app_name: str, repo_name: str, description: str, visibility: str) -> dict[str, str]:
+def render(app_name: str, repo_name: str, description: str, visibility: str, *, pages_approved: bool = False) -> dict[str, str]:
     """Render in memory. Caller is responsible for choosing a safe destination."""
     validate(app_name, repo_name, description, visibility)
+    if pages_approved and visibility != "public":
+        raise ValueError("The default Pages starter requires an explicitly public repository.")
     mapping = {
         "%%APP_NAME_MD%%": markdown_text(app_name.strip()),
         "%%DESCRIPTION_MD%%": markdown_text(description.strip()),
@@ -51,7 +54,8 @@ def render(app_name: str, repo_name: str, description: str, visibility: str) -> 
         "%%VISIBILITY%%": visibility,
     }
     rendered = {}
-    for destination in TEMPLATE_PATHS:
+    destinations = TEMPLATE_PATHS + ((PAGES_WORKFLOW,) if pages_approved else ())
+    for destination in destinations:
         source = TEMPLATE_ROOT / (destination + ".tpl")
         content = source.read_text(encoding="utf-8")
         for key, value in mapping.items():
@@ -80,9 +84,10 @@ def main() -> int:
     parser.add_argument("--description", required=True)
     parser.add_argument("--visibility", choices=("private", "public"), default="private")
     parser.add_argument("--out-dir", type=Path, required=True)
+    parser.add_argument("--pages-approved", action="store_true", help="Render the default Actions workflow after explicit Pages publication approval.")
     args = parser.parse_args()
     try:
-        files = render(args.app_name, args.repo_name, args.description, args.visibility)
+        files = render(args.app_name, args.repo_name, args.description, args.visibility, pages_approved=args.pages_approved)
         write_new_directory(args.out_dir, files)
     except (ValueError, FileExistsError, OSError) as exc:
         parser.error(str(exc))
