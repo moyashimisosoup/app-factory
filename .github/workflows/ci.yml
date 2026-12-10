@@ -121,6 +121,9 @@ jobs:
         shell: pwsh
         run: ./scripts/verify_windows_manifest_fixture.ps1
 
+      - name: Verify built-in Windows signature runtime without PowerShell 7 dependency
+        run: python scripts/verify_windows_builtin_gates_fixture.py
+
       - name: Build standalone evaluation Setup UI (Python runtime bundled)
         shell: pwsh
         run: |
@@ -131,4 +134,4 @@ jobs:
           $p=Start-Process -FilePath "$out/dist/AF-Online-Setup-Evaluation.exe" -ArgumentList '--smoke' -PassThru
           if (!$p.WaitForExit(60000)) { $p.Kill(); throw 'Setup UI construction timeout' }
           if ($p.ExitCode -ne 0) { throw 'Setup UI construction failed' }
-          Write-Host 'Bundled Python GUI smoke PASS; PowerShell 7 remains required for real verification'
+          Write-Host 'Bundled Python GUI smoke PASS; built-in Windows PowerShell candidate used for real verification'

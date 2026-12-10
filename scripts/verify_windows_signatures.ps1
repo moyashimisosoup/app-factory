@@ -10,7 +10,19 @@ $ErrorActionPreference='Stop'
 $resolved=(Resolve-Path -LiteralPath $Root).ProviderPath
 $rootItem=Get-Item -LiteralPath $resolved -Force
 if (!$rootItem.PSIsContainer -or ($rootItem.Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw 'Unsafe signing root' }
-$entries=Get-Content -LiteralPath $Allowlist -Raw | ConvertFrom-Json -NoEnumerate
+$listFile=Get-Item -LiteralPath $Allowlist -Force
+if ($listFile.PSIsContainer -or ($listFile.Attributes -band [IO.FileAttributes]::ReparsePoint) -or $listFile.Length -lt 2 -or $listFile.Length -gt 4194304) { throw 'Invalid signing allowlist file' }
+$json=Get-Content -LiteralPath $Allowlist -Raw -Encoding UTF8
+if ($PSVersionTable.PSEdition -eq 'Desktop') {
+    # Preserve singleton arrays and reject non-arrays/nested values in 5.1.
+    Add-Type -AssemblyName System.Web.Extensions
+    $parser=New-Object System.Web.Script.Serialization.JavaScriptSerializer
+    $parser.MaxJsonLength=4194304
+    $parser.RecursionLimit=16
+    $entries=$parser.DeserializeObject($json)
+} else {
+    $entries=ConvertFrom-Json -InputObject $json -NoEnumerate
+}
 if ($entries -isnot [array] -or $entries.Count -lt 1 -or $entries.Count -gt 10000) { throw 'Invalid signing allowlist' }
 $seen=[Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
 foreach ($relative in $entries) {
@@ -27,7 +39,7 @@ foreach ($relative in $entries) {
     $sig=Get-AuthenticodeSignature -LiteralPath $path
     if ($sig.Status -ne 'Valid' -or !$sig.SignerCertificate -or !$sig.TimeStamperCertificate) { throw 'Missing valid timestamped Authenticode signature' }
     $sha=[Security.Cryptography.SHA256]::Create()
-    try { $fingerprint=[Convert]::ToHexString($sha.ComputeHash($sig.SignerCertificate.RawData)) }
+    try { $fingerprint=[BitConverter]::ToString($sha.ComputeHash($sig.SignerCertificate.RawData)).Replace('-','') }
     finally { $sha.Dispose() }
     if ($fingerprint -ne $ExpectedSignerSha256) { throw 'Unexpected signing certificate' }
 }

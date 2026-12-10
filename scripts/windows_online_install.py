@@ -8,7 +8,6 @@ import json
 import os
 from pathlib import Path
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -18,6 +17,7 @@ import windows_online_prepare as online
 import windows_signed_feed as signed
 import windows_update_core as core
 import windows_update_worker as worker
+import windows_verifier_runtime as runtime
 
 PE_TYPES = {".exe", ".dll", ".msi"}
 # The existing Windows gate does not support these types. Do not silently
@@ -62,18 +62,13 @@ def verify_pe_tree(folder, entry, pin):
     validate_pin(pin)
     w.need(os.name == "nt", "Windows Authenticode verification required.")
     inventory = pe_inventory(folder, entry)
-    pwsh = shutil.which("pwsh")
-    gate = Path(__file__).resolve().with_name("verify_windows_signatures.ps1")
-    w.need(pwsh is not None and gate.is_file(), "Trusted local PowerShell 7 and PE gate required.")
     # A new isolated file outside staged payload: do not mutate its receipt.
     with tempfile.TemporaryDirectory(prefix="af-pe-list-") as tmp:
         allowlist = Path(tmp) / "allowlist.json"
         allowlist.write_text(json.dumps(inventory), encoding="utf-8")
-        result = subprocess.run(
-            [pwsh, "-NoProfile", "-NonInteractive", "-File", str(gate),
-             "-Root", str(folder), "-Allowlist", str(allowlist),
-             "-ExpectedSignerSha256", pin],
-            capture_output=True, timeout=180, check=False)
+        result = runtime.run_gate("verify_windows_signatures.ps1",
+                                  ["-Root", folder, "-Allowlist", allowlist,
+                                   "-ExpectedSignerSha256", pin], timeout=180)
         w.need(result.returncode == 0, "Authenticode publisher/timestamp verification failed.")
     return True
 
