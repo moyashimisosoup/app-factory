@@ -46,3 +46,5 @@
 - Windows評価版の導入入口は [WINDOWS_KIT_START_HERE.md](docs/WINDOWS_KIT_START_HERE.md)。新規・既存・Private・Basicの手順を分離し、[権利と署名の承認前判断表](docs/WINDOWS_RIGHTS_AND_SIGNING_DECISION.md)を参照。評価CIと実機/正式配布の完了を区別する。
 
 - 自作AF-WindowsのMIT適用範囲は [WINDOWS_LICENSE_SCOPE.md](docs/WINDOWS_LICENSE_SCOPE.md)、全文は [LICENSES/AF-WINDOWS-MIT.txt](LICENSES/AF-WINDOWS-MIT.txt)。対象外のFactory本体・個別アプリ・外部コードに適用しない。新規ファイル・外部素材は権利確認の上で範囲を更新し、再配布時はMIT全文・第三者通知を保持。
+
+- 新規Windowsアプリは [標準配布ビルド入口](docs/WINDOWS_NEW_APP_BUILD.md) を初期設計・ロードマップに含める。本体/Setup一括署名は評価経路から開始し、正式provider・実機・権利ゲートを別途満たす。Web/PWAには要求しない。
