@@ -56,3 +56,7 @@ try {
         Write-Host 'Detached CMS cryptographic fixture / wrong signer / untrusted chain / modified bytes: PASS'
     } finally {$cert.Dispose()}
 } finally {$rsa.Dispose()}
+
+# All assertions above passed. Native negative cases deliberately returned nonzero;
+# do not propagate their expected exit code as the fixture's exit code.
+exit 0
