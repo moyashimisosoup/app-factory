@@ -161,3 +161,7 @@ jobs:
       - name: Install and uninstall fixed Setup controller with stable launch and update shortcuts
         shell: pwsh
         run: ./scripts/verify_windows_registration_fixture.ps1
+
+      - name: Build complete icon and local-signature Setup recipe
+        shell: powershell
+        run: ./scripts/verify_windows_complete_recipe_fixture.ps1
