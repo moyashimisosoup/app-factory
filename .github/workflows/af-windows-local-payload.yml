@@ -1,0 +1,36 @@
+name: AF-Windows local payload evaluation
+on:
+  pull_request:
+    paths:
+      - 'scripts/Build-AFWindowsLocalPayload.ps1'
+      - 'scripts/windows_local_payload_checks.py'
+      - 'scripts/verify_windows_local_payload_fixture.ps1'
+      - 'scripts/Invoke-AFLocalBuildSigning.ps1'
+      - 'scripts/Sign-AFLocalExecutableCopy.ps1'
+      - 'scripts/New-AFLocalSigningCertificate.ps1'
+      - 'scripts/verify_windows_manifest.ps1'
+      - 'scripts/build_windows_package.py'
+      - '.github/workflows/af-windows-local-payload.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/Build-AFWindowsLocalPayload.ps1'
+      - 'scripts/windows_local_payload_checks.py'
+      - 'scripts/verify_windows_local_payload_fixture.ps1'
+      - '.github/workflows/af-windows-local-payload.yml'
+permissions:
+  contents: read
+jobs:
+  payload:
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify local signed payload and detached CMS
+        shell: powershell
+        run: ./scripts/verify_windows_local_payload_fixture.ps1
