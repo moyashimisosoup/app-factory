@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'scripts/Build-AFWindowsLocalPayload.ps1'
+      - 'scripts/windows_local_payload_checks.py'
       - 'scripts/verify_windows_local_payload_fixture.ps1'
       - 'scripts/Invoke-AFLocalBuildSigning.ps1'
       - 'scripts/Sign-AFLocalExecutableCopy.ps1'
@@ -14,6 +15,7 @@ on:
     branches: [main]
     paths:
       - 'scripts/Build-AFWindowsLocalPayload.ps1'
+      - 'scripts/windows_local_payload_checks.py'
       - 'scripts/verify_windows_local_payload_fixture.ps1'
       - '.github/workflows/af-windows-local-payload.yml'
 permissions:

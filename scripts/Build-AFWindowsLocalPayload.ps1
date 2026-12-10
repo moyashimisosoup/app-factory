@@ -32,10 +32,9 @@ foreach ($path in @($profilePath,$planPath)) { if ((Get-Item -LiteralPath $path)
 $out=[IO.Path]::GetFullPath($ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputDirectory))
 $null=Plain ([IO.Path]::GetDirectoryName($out)) $true
 if ((Test-Path -LiteralPath $out) -or $out.Equals($source,[StringComparison]::OrdinalIgnoreCase) -or $out.StartsWith($source.TrimEnd('\')+'\',[StringComparison]::OrdinalIgnoreCase)) { throw 'New output outside source required' }
-$python=(Get-Command python -CommandType Application -ErrorAction Stop).Source
+$python=(Get-Command python -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
 # Validate the exact reviewed inputs with existing strict Python validators.
-$check='import sys; sys.path.insert(0,sys.argv[1]); import windows_dist as w, build_windows_package as b; p=w.validate_profile(w.read_json(sys.argv[2])); q=w.read_json(sys.argv[3]); w.need(type(q) is dict and set(q)=={"app_id","version","files"} and q["app_id"]==p["app_id"] and q["version"]==p["version"] and type(q["files"]) is list and 0<len(q["files"])<=100,"Invalid reviewed plan"); w.need(all(type(x) is dict and set(x)=={"name","sha256"} and isinstance(x["name"],str) and "/" not in x["name"] and x["name"].lower().endswith(".exe") for x in q["files"]),"Root EXEs only"); b.validate_inputs(p,sys.argv[4],[x["name"] for x in q["files"]])'
-& $python -c $check $PSScriptRoot $profilePath $planPath $source
+& $python "$PSScriptRoot\windows_local_payload_checks.py" review $profilePath $planPath $source
 if ($LASTEXITCODE -ne 0) { throw 'Reviewed payload contract rejected' }
 $profileData=Get-Content -LiteralPath $profilePath -Raw -Encoding UTF8 | ConvertFrom-Json
 $plan=Get-Content -LiteralPath $planPath -Raw -Encoding UTF8 | ConvertFrom-Json
@@ -63,8 +62,7 @@ $manifest=Join-Path $package 'manifest.json'
 $signature=Join-Path $package 'manifest.p7s'
 $archive=Join-Path $package ($profileData.app_id+'-update.zip')
 # Verify ZIP member hashes against the actual signing receipts before CMS.
-$verify='import sys, json, zipfile, hashlib; z=zipfile.ZipFile(sys.argv[1]); r=json.load(open(sys.argv[2],encoding="utf-8")); expected={x["name"]:x["output_sha256"] for x in r["files"]}; assert set(z.namelist())==set(expected); assert all(hashlib.sha256(z.read(n)).hexdigest()==h for n,h in expected.items())'
-& $python -c $verify $archive $receipt.Receipt
+& $python "$PSScriptRoot\windows_local_payload_checks.py" zip $archive $receipt.Receipt
 if ($LASTEXITCODE -ne 0) { throw 'ZIP does not contain exact signed files' }
 Add-Type -AssemblyName System.Security
 $bytes=[IO.File]::ReadAllBytes($manifest)
