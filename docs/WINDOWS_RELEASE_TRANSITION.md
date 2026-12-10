@@ -10,7 +10,7 @@
 | CA発行コード署名証明書＋承認済みHSM/トークン/署名サービス | 固定leaf方式と整合しうるが、証明書更新とCMS対応が必要。 | 日本の個人/組織の認証資格・総額・API/非exportable鍵・timestamp・detached DER CMS対応を確認。 |
 | 自己署名 | 暗号学的検証と正式信頼は別。 | ローカル評価専用。正式配布拒否を維持。 |
 
-公式参照: https://signpath.org/terms.html 、https://docs.signpath.io/artifact-configuration/reference 、https://learn.microsoft.com/en-us/azure/artifact-signing/quickstart 、https://learn.microsoft.com/azure/artifact-signing/concept-certificate-management 。SignPathの汎用CMS機能の記載は対象プラン/OSSの適格性を保証しない。契約・支払・本人確認・外部送信は別承認。日次更新証明書に対し候補ファイルからpinを取り出して信頼する対応は禁止。CMSは現行gateで現在有効なコード署名証明書・チェーン・失効確認が必要。PEのtimestampとCMSの有効期限を別管理。鍵更新/長期保守の設計は正式provider決定後。
+公式参照: https://signpath.org/terms.html 、https://docs.signpath.io/artifact-configuration/reference 、https://learn.microsoft.com/en-us/azure/artifact-signing/quickstart 、https://learn.microsoft.com/azure/artifact-signing/concept-certificate-management 。SignPathの公式リファレンスは detached CMS の create-cms-signature を Semantic Code Signing 向けと明記。無償OSS契約で利用できると仮定しない。Foundationの無償資格は全コンポーネントのOSI承認ライセンス、非デュアルライセンス、非独占コード（system libraries例外）、継続保守・既発行等を要求。MicrosoftのPublic Trust個人は米国・カナダ居住に限定、日本は組織としての資格が必要（2026-12-11確認）。契約・支払・本人確認・外部送信は別承認。日次更新証明書に対し候補ファイルからpinを取り出して信頼する対応は禁止。日本の個人開発の代替調査先に Certum Standard Code Signing / OSS向けCode Signing (https://www.certum.eu/en/code-signing-certificates/ ) を追加。日本の本人確認・適用用途・CMS/自動CI対応・価格・更新条件は未確定。OSS割引証明書を非OSSへ転用しない。CMSは現行gateで現在有効なコード署名証明書・チェーン・失効確認が必要。PEのtimestampとCMSの有効期限を別管理。鍵更新/長期保守の設計は正式provider決定後。
 
 ## Provider非依存の候補検査
 外部で承認済み署名を実施した場合、署名後の6ファイルを専用ディレクトリへ揃える（AF-Online.exe、APP-ID-controller-Setup.exe、APP-ID-Setup.exe、APP-ID-update.zip、manifest.json、manifest.p7s）。独立レビュー済みの固定config、bootstrap-policy、全6ファイル名をキーにsize/sha256を持つ reviewed-assets.json を別経路で準備。候補ファイルから自動的に期待値を作って信頼しない。
