@@ -153,3 +153,7 @@ jobs:
           if (!$p.WaitForExit(60000)) { $p.Kill(); throw 'Fixed Setup smoke timeout' }
           if ($p.ExitCode -ne 0 -or (Test-Path -LiteralPath $owned)) { throw 'Fixed Setup smoke failed or changed managed root' }
           Write-Host "Fixed app-specific Setup smoke PASS; bytes=$((Get-Item -LiteralPath $exe).Length)"
+
+      - name: Compile compact native online Setup and verify negative trust gate
+        shell: pwsh
+        run: ./scripts/verify_windows_small_bootstrap_fixture.ps1
