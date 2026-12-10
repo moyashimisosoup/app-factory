@@ -38,10 +38,17 @@ $argsSetup=@('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/LANG=japanese','/T
 Run-Checked $setup $argsSetup
 if ((Get-FileHash -LiteralPath $entry).Hash.ToLowerInvariant() -ne $hash -or !(Test-Path -LiteralPath $arp)) { throw 'Installed controller or Apps registration mismatch' }
 $shell=New-Object -ComObject WScript.Shell
-foreach ($pair in @(@($menu,'--launch'),@($update,''),@($desktop,'--launch'))) {
-    if (!(Test-Path -LiteralPath $pair[0])) { throw 'Shortcut missing' }
-    $link=$shell.CreateShortcut($pair[0])
-    if ($link.TargetPath -ne $entry -or $link.Arguments -ne $pair[1]) { throw 'Shortcut mismatch' }
+$expected=@(
+    @{Path=$menu; Arguments='--launch'}
+    @{Path=$update; Arguments=''}
+    @{Path=$desktop; Arguments='--launch'}
+)
+foreach ($item in $expected) {
+    if (!(Test-Path -LiteralPath $item.Path)) { throw "Shortcut missing: $($item.Path)" }
+    $link=$shell.CreateShortcut($item.Path)
+    if ([IO.Path]::GetFullPath($link.TargetPath) -ne [IO.Path]::GetFullPath($entry) -or [string]$link.Arguments -cne [string]$item.Arguments) {
+        throw "Shortcut mismatch: $($item.Path); target=$($link.TargetPath); expected=$entry; arguments=[$($link.Arguments)]; expected=[$($item.Arguments)]"
+    }
 }
 Run-Checked $entry @('--smoke')
 Run-Checked $setup $argsSetup
