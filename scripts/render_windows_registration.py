@@ -50,8 +50,8 @@ def render(config, guid, payload, digest, output):
     text = sub(text, 'Name: "startup"; Description: "{cm:Startup}"; Flags: unchecked\n', "")
     text = sub(text, f'Name: "{{userstartup}}\\{app}"; Filename: "{{app}}\\{EXE}"; Tasks: startup\n', "")
     text = sub(text, f'Name: "{{userprograms}}\\{app}\\{app}"; Filename: "{{app}}\\{EXE}"',
-        f'Name: "{{userprograms}}\\{app}\\起動"; Filename: "{{app}}\\{EXE}"; Parameters: "--launch"\n'
-        f'Name: "{{userprograms}}\\{app}\\更新"; Filename: "{{app}}\\{EXE}"')
+        f'Name: "{{userprograms}}\\{app}\\Launch"; Filename: "{{app}}\\{EXE}"; Parameters: "--launch"\n'
+        f'Name: "{{userprograms}}\\{app}\\Update"; Filename: "{{app}}\\{EXE}"')
     text = sub(text, f'Name: "{{userdesktop}}\\{app}"; Filename: "{{app}}\\{EXE}"; Tasks: desktopicon',
         f'Name: "{{userdesktop}}\\{app}"; Filename: "{{app}}\\{EXE}"; Parameters: "--launch"; Tasks: desktopicon')
     text = sub(text, "runasoriginaluser unchecked", "runasoriginaluser")
@@ -64,8 +64,8 @@ def render(config, guid, payload, digest, output):
         f"  if not SafeShortcut(ExpandConstant('{{userdesktop}}\\{app}.lnk'),Target,'--launch',Registered) then Exit;")
     text = sub(text, f"  if not SafeShortcut(ExpandConstant('{{userstartup}}\\{app}.lnk'),Target,Registered) then Exit;\n", "")
     text = sub(text, f"  if not SafeShortcut(ExpandConstant('{{userprograms}}\\{app}\\{app}.lnk'),Target,Registered) then Exit;",
-        f"  if not SafeShortcut(ExpandConstant('{{userprograms}}\\{app}\\起動.lnk'),Target,'--launch',Registered) then Exit;\n"
-        f"  if not SafeShortcut(ExpandConstant('{{userprograms}}\\{app}\\更新.lnk'),Target,'',Registered) then Exit;")
+        f"  if not SafeShortcut(ExpandConstant('{{userprograms}}\\{app}\\Launch.lnk'),Target,'--launch',Registered) then Exit;\n"
+        f"  if not SafeShortcut(ExpandConstant('{{userprograms}}\\{app}\\Update.lnk'),Target,'',Registered) then Exit;")
     text = sub(text, f"    if not GetPackedVersion(Target,V) then Exit;\n    if ComparePackedVersion(V,PackVersionComponents({p['version'].replace('.',',')},0))>0 then Exit;",
         f"    if not FileExists(Target) then Exit;\n    if Lowercase(GetSHA256OfFile(Target))<>'{digest}' then Exit;")
     text = sub(text, f"    Link := ExpandConstant('{{userstartup}}\\{app}.lnk');\n    if (not WizardIsTaskSelected('startup')) and SafeShortcut(Link,Target,True) then DeleteFile(Link);\n", "")
@@ -86,8 +86,8 @@ begin
   if not FileExists(Target) then Exit;
   if Lowercase(GetSHA256OfFile(Target))<>'{digest}' then Exit;
   if not SafeShortcut(ExpandConstant('{{userdesktop}}\\{app}.lnk'),Target,'--launch',True) then Exit;
-  if not SafeShortcut(ExpandConstant('{{userprograms}}\\{app}\\起動.lnk'),Target,'--launch',True) then Exit;
-  if not SafeShortcut(ExpandConstant('{{userprograms}}\\{app}\\更新.lnk'),Target,'',True) then Exit;
+  if not SafeShortcut(ExpandConstant('{{userprograms}}\\{app}\\Launch.lnk'),Target,'--launch',True) then Exit;
+  if not SafeShortcut(ExpandConstant('{{userprograms}}\\{app}\\Update.lnk'),Target,'',True) then Exit;
   Result := True;
 end;
 procedure InitializeUninstallProgressForm;""")

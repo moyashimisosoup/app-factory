@@ -24,7 +24,7 @@ class RegistrationTests(unittest.TestCase):
             s=out.read_text(encoding="utf-8-sig")
             self.assertNotEqual(p["app_id"],c["profile"]["app_id"])
             self.assertIn('Parameters: "--launch"',s)
-            self.assertIn("更新.lnk",s)
+            self.assertIn("Update.lnk",s)
             self.assertIn("InitializeUninstall()",s)
             self.assertIn(digest,s)
             self.assertNotIn('Tasks: startup',s)

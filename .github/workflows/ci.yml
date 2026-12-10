@@ -154,6 +154,10 @@ jobs:
           if ($p.ExitCode -ne 0 -or (Test-Path -LiteralPath $owned)) { throw 'Fixed Setup smoke failed or changed managed root' }
           Write-Host "Fixed app-specific Setup smoke PASS; bytes=$((Get-Item -LiteralPath $exe).Length)"
 
+      - name: Compile compact native online Setup and verify negative trust gate
+        shell: pwsh
+        run: ./scripts/verify_windows_small_bootstrap_fixture.ps1
+
       - name: Install and uninstall fixed Setup controller with stable launch and update shortcuts
         shell: pwsh
         run: ./scripts/verify_windows_registration_fixture.ps1

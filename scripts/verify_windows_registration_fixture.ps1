@@ -18,8 +18,8 @@ if ($LASTEXITCODE -ne 0) { throw 'Wrapper compilation failed' }
 $setup=Join-Path $out "$app-Setup.exe"
 $target=Join-Path $env:LOCALAPPDATA "Programs\$app"
 $entry=Join-Path $target 'AF-Online.exe'
-$menu=Join-Path ([Environment]::GetFolderPath('Programs')) "$app\起動.lnk"
-$update=Join-Path ([Environment]::GetFolderPath('Programs')) "$app\更新.lnk"
+$menu=Join-Path ([Environment]::GetFolderPath('Programs')) "$app\Launch.lnk"
+$update=Join-Path ([Environment]::GetFolderPath('Programs')) "$app\Update.lnk"
 $desktop=Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) "$app.lnk"
 $key="HKCU:\Software\AppFactoryApps\$app"
 $arp="HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{$guid}_is1"
@@ -46,7 +46,7 @@ $expected=@(
 foreach ($item in $expected) {
     if (!(Test-Path -LiteralPath $item.Path)) { throw "Shortcut missing: $($item.Path)" }
     $link=$shell.CreateShortcut($item.Path)
-    if ([IO.Path]::GetFullPath($link.TargetPath) -ne [IO.Path]::GetFullPath($entry) -or [string]$link.Arguments -cne [string]$item.Arguments) {
+    if ([string]::IsNullOrEmpty($link.TargetPath) -or [IO.Path]::GetFullPath($link.TargetPath) -ne [IO.Path]::GetFullPath($entry) -or [string]$link.Arguments -cne [string]$item.Arguments) {
         throw "Shortcut mismatch: $($item.Path); target=$($link.TargetPath); expected=$entry; arguments=[$($link.Arguments)]; expected=[$($item.Arguments)]"
     }
 }
