@@ -126,7 +126,7 @@ jobs:
         run: |
           $ErrorActionPreference='Stop'
           $out=Join-Path $env:RUNNER_TEMP 'af-online-setup-ui'
-          python -m PyInstaller --noconfirm --clean --onefile --windowed --name AF-Online-Setup-Evaluation --distpath "$out/dist" --workpath "$out/build" --specpath "$out" --add-data 'scripts/verify_windows_manifest.ps1;.' --add-data 'scripts/verify_windows_signatures.ps1;.' scripts/windows_online_setup_ui.py
+          python -m PyInstaller --noconfirm --clean --onefile --windowed --name AF-Online-Setup-Evaluation --distpath "$out/dist" --workpath "$out/build" --specpath "$out" --add-data "$($PWD.Path)/scripts/verify_windows_manifest.ps1;." --add-data "$($PWD.Path)/scripts/verify_windows_signatures.ps1;." scripts/windows_online_setup_ui.py
           if ($LASTEXITCODE -ne 0) { throw 'Setup UI EXE build failed' }
           $p=Start-Process -FilePath "$out/dist/AF-Online-Setup-Evaluation.exe" -ArgumentList '--smoke' -PassThru
           if (!$p.WaitForExit(60000)) { $p.Kill(); throw 'Setup UI construction timeout' }

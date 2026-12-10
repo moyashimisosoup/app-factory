@@ -80,6 +80,7 @@ def verify_pe_tree(folder, entry, pin):
 
 def separate_paths(root, folder):
     root, folder = Path(root).absolute(), Path(folder).absolute()
+    w.need(".." not in root.parts and ".." not in folder.parts, "Ambiguous root path.")
     w.need(not root.is_relative_to(folder) and not folder.is_relative_to(root),
            "Download and managed roots must be separate.")
     return root, folder

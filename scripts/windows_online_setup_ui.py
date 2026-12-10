@@ -215,6 +215,9 @@ def main():
     p.add_argument("--pe-signer-sha256")
     a = p.parse_args()
     if a.smoke:
+        for name in ("verify_windows_manifest.ps1", "verify_windows_signatures.ps1"):
+            if not Path(__file__).resolve().with_name(name).is_file():
+                return 2
         root = tk.Tk()
         Setup(root)
         root.update_idletasks()
