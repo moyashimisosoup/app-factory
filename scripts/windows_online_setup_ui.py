@@ -58,9 +58,10 @@ class Boundary:
             self.committed = True
 
 class Setup:
-    def __init__(self, root, profile=None, policy=None, pin=None, managed=None, downloads=None):
+    def __init__(self, root, profile=None, policy=None, pin=None, managed=None, downloads=None, prepare_local=None):
         self.root, self.profile, self.policy, self.pin = root, profile, policy, pin
         self.managed, self.downloads = managed, downloads
+        self.prepare_local = prepare_local
         self.events = queue.Queue()
         self.boundary = None
         self.busy = False
@@ -135,6 +136,10 @@ class Setup:
                 last_percent = key
             self.events.put(("progress", stage, kw))
         try:
+            b.check()
+            if self.prepare_local:
+                self.prepare_local()
+            b.check()
             prepared = online.prepare(self.profile, self.policy, self.managed, folder,
                                       confirm_network=True, progress=progress)
             b.check()
@@ -162,6 +167,8 @@ class Setup:
         self.status.set("復旧しています")
         def run():
             try:
+                if self.prepare_local:
+                    self.prepare_local()
                 core.recover(self.managed, self.profile, confirm=True)
                 self.events.put(("done", "復旧確認完了。再試行できます。"))
             except Exception:
