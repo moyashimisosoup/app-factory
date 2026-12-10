@@ -78,7 +78,7 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     s=p.add_subparsers(dest="mode",required=True)
     a=s.add_parser("prepare")
-    for name in ("config","pin","guid","plan","source","profile-out"): a.add_argument(name)
+    for name in ("config","pin","guid","plan","source","profile_out"): a.add_argument(name)
     a=s.add_parser("collect")
     for name in ("config","root"): a.add_argument(name)
     a=p.parse_args()
