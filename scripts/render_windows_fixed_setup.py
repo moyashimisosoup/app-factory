@@ -73,8 +73,8 @@ def check_owned(config, local_appdata, *, create=False):
     if not base.exists() and not base.is_symlink():
         w.need(create, "Evaluation setup is not initialized.")
         base.mkdir()
-        with (base / MARKER).open("x", encoding="ascii") as stream:
-            stream.write(fingerprint(config) + "\n")
+        with (base / MARKER).open("xb") as stream:
+            stream.write((fingerprint(config) + "\n").encode("ascii"))
     core.plain(base, True)
     core.plain(base / MARKER)
     with (base / MARKER).open("rb") as stream:
