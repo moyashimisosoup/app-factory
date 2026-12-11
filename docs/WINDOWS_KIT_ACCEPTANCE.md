@@ -44,3 +44,6 @@ Managed root contract: %LOCALAPPDATA%/<app-id>/managed; version directories are 
 [Windows Kit START HERE](WINDOWS_KIT_START_HERE.md) に固定評価基準と採用手順を集約。 [検収レコード](WINDOWS_ADOPTION_EVIDENCE.md) の候補照合と [既存アプリ監査](WINDOWS_EXISTING_APP_ACCEPTANCE.md) を利用する。正式な許諾・利用条件は [権利・署名判断](WINDOWS_RIGHTS_AND_SIGNING_DECISION.md) に従い別承認。
 
 自作共通ソースの利用許諾は [限定MITの適用範囲](WINDOWS_LICENSE_SCOPE.md) を参照。対象外の第三者・アプリ・ツールの権利確認は引き続き必要。MIT通知の保持と実配布物の依存物確認を採用ゲートに含める。
+
+## Independent recovery — required per-app acceptance
+Apply [WINDOWS_INDEPENDENT_RECOVERY.md](WINDOWS_INDEPENDENT_RECOVERY.md). Add real external Setup recovery with application launch/update unavailable, same-version repair/reinstall, registered OS uninstall/reinstall, legacy migration, offline recovery and failure/data preservation tests. A fresh-install-only Setup is insufficient. These are target gates, not claims about the current evaluation kit. Record gaps per app.
