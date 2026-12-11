@@ -50,4 +50,4 @@
 - 新規Windowsアプリは [標準配布ビルド入口](docs/WINDOWS_NEW_APP_BUILD.md) を初期設計・ロードマップに含める。本体/Setup一括署名は評価経路から開始し、正式provider・実機・権利ゲートを別途満たす。Web/PWAには要求しない。
 
 ## Cloudflare Kit（選択式・評価）
-- 静的WebはGitHub Pages標準を維持。API/認証/同期/DB等が必要な案件のみ [Cloudflare Kit](kits/cloudflare/README.md) を選択。Museは読み取り監査、GitHub Actionsが実行主体。無料評価のbuild/dry-runだけを先行し、実staging/本番・リソース作成/削除・権限拡大・課金・既存Wrangler移行は別承認。Factory作成専用PATは変更しない。Basicへの複製は別の権利確認・固定commit同期。
+- 静的WebはGitHub Pages標準を維持。Cloudflare KitはExperimental隔離評価候補。APP-038のruntime/lock評価完走後に正式な推奨・採用判断を行う。既存アプリへ選択を強制しない。Museは読み取り監査、GitHub Actionsが実行主体。無料評価のbuild/dry-runだけを先行し、実staging/本番・リソース作成/削除・権限拡大・課金・既存Wrangler移行は別承認。Factory作成専用PATは変更しない。Basicへの複製は別の権利確認・固定commit同期。

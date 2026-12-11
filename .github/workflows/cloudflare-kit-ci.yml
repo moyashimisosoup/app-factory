@@ -28,7 +28,7 @@ jobs:
           python-version: '3.12'
       - uses: actions/setup-node@v4
         with:
-          node-version: '24'
+          node-version: '24.22.3'
       - name: Validate selected modules and render isolated sample
         run: |
           python -m unittest discover -s kits/cloudflare/scripts -p 'test_*.py' -v
@@ -39,20 +39,4 @@ jobs:
           npm test
           python tests/database_test.py
           test -z "${CLOUDFLARE_API_TOKEN:-}${CLOUDFLARE_ACCOUNT_ID:-}${CLOUDFLARE_API_KEY:-}"
-      - name: Install exact CLI and bundler versions for evaluation
-        working-directory: ${{ runner.temp }}/cf-kit
-        run: |
-          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-          npm ci --no-audit --no-fund
-          node -e 'const a=require("./node_modules/cf/package.json"); const b=require("./node_modules/wrangler/package.json"); if(a.version!=="1.0.0"||b.version!=="4.163.0")process.exit(1)'
-          npx --no-install cf --version
-          sha256sum package-lock.json
-      - name: Search commands locally; build and dry-run both modes
-        working-directory: ${{ runner.temp }}/cf-kit
-        run: |
-          npx --no-install cf cli search "list D1 databases"
-          npx --no-install cf build --mode staging
-          npx --no-install cf deploy --prebuilt --dry-run --no-provision
-          npx --no-install cf build --mode production
-          npx --no-install cf deploy --prebuilt --dry-run --no-provision
-          echo 'Cloudflare Kit: both credential-free mode dry-runs PASS'
+      # CLI build/runtime re-evaluation is deferred to APP-038 and reviewed lock.

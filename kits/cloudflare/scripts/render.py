@@ -9,10 +9,10 @@ ROOT=Path(__file__).resolve().parents[1]
 MODULES={"Core","Auth","Database","Sync","Storage","Scheduler","Monitor"}
 FILES={
     "Core":["package.json",".gitignore","src/index.mjs","tests/core.test.mjs",
-            "wrangler.config.ts","cloudflare.config.ts","deploy-candidate.yml.disabled"],
-    "Auth":["modules/auth.mjs","tests/auth.test.mjs"],
+            "wrangler.config.ts","cloudflare.config.ts"],
+    "Auth":["modules/auth-reference.md"],
     "Database":["migrations/0001_initial.sql","tests/database_test.py"],
-    "Sync":["modules/sync.mjs","tests/sync.test.mjs"],
+    "Sync":["modules/sync-reference.md"],
     "Storage":["modules/storage.md"],
     "Scheduler":["modules/scheduler.md"],
     "Monitor":["modules/monitor.mjs","tests/monitor.test.mjs"]

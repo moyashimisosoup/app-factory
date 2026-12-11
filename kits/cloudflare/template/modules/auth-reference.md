@@ -1,0 +1,1 @@
+Auth is a separate provider-neutral shared asset candidate. Reuse APP-038's reviewed auth adapter/verification evidence after runtime and rights review. No local authentication implementation or production credentials included.

@@ -10,7 +10,7 @@ class RenderTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as t:
             o=Path(t)/"generated"
             render(p,o)
-            self.assertTrue((o/"modules/sync.mjs").is_file())
+            self.assertTrue((o/"modules/sync-reference.md").is_file())
             self.assertFalse((o/"modules/storage.md").exists())
             with self.assertRaises(ValueError):
                 render(p,o)

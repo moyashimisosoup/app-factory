@@ -16,7 +16,7 @@ export default defineConfig(({mode}) => {
   return {worker:{
     name:e.worker,
     entrypoint:"src/index.mjs",
-    compatibilityDate:"2026-12-08",
+    compatibilityDate:"2026-11-23",
     workersDev:false,
     previewUrls:false,
     observability:{enabled:false},

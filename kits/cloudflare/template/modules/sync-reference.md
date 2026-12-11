@@ -1,0 +1,1 @@
+Sync Kit is a separate backend-independent candidate. APP-038 is the source of protocol, CAS, IndexedDB outbox, conflict handling and retry evidence. Do not implement another protocol in this infrastructure kit; extract only after app validation and scoped rights review.
