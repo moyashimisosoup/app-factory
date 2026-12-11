@@ -48,3 +48,5 @@
 - 自作AF-WindowsのMIT適用範囲は [WINDOWS_LICENSE_SCOPE.md](docs/WINDOWS_LICENSE_SCOPE.md)、全文は [LICENSES/AF-WINDOWS-MIT.txt](LICENSES/AF-WINDOWS-MIT.txt)。対象外のFactory本体・個別アプリ・外部コードに適用しない。新規ファイル・外部素材は権利確認の上で範囲を更新し、再配布時はMIT全文・第三者通知を保持。
 
 - 新規Windowsアプリは [標準配布ビルド入口](docs/WINDOWS_NEW_APP_BUILD.md) を初期設計・ロードマップに含める。本体/Setup一括署名は評価経路から開始し、正式provider・実機・権利ゲートを別途満たす。Web/PWAには要求しない。
+
+- Windows配布は [独立した復旧経路](docs/WINDOWS_INDEPENDENT_RECOVERY.md) を必須とする。本体の自動更新・起動が不能でも外部Setupから更新・修復・再導入・データ保護付きアンインストールが可能であることを個別アプリで検収する。OS登録とオフライン復旧手段を含め、初回導入専用Setupだけを配布完成としない。
