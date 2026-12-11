@@ -25,16 +25,16 @@ APP-000は架空fixture専用、実台帳に登録しない。出力先新規の
 
 ## 権限・実デプロイ（今回未実施）
 MuseはMetadata Read-Onlyを原則。Content Read-Onlyは個別承認時だけ。cf cli search / help / schema / dry-runを先に使い、GETの結果は秘密・ID・ログ中の個人情報を除いて返す。実際の変更は行わない。既存OAuth権限を勝手に広げない。
-GitHub ActionsはPRのbuild/test/dry-runに秘密を渡さない。実デプロイは別PRで対象アプリ専用の環境 cf-staging / cf-production、既存Worker/resource scopeのEditor、別アカウント/トークン/DB/Storage、デフォルトbranch限定、承認済みcommit、concurrency、権限と対象ID readbackを検証。実トークンはGitHub環境Secretのみ。実際に環境保護が使えるか（Private/プラン差含む）確認。不可能なら手動承認経路を保持し自動デプロイ停止。デプロイworkflow候補は追補により削除した。実account設定・実既存Worker照合・lock・承認gate・stagingテストを別PRで実装・レビュー後のみ導入。cf deploy --no-provision はbinding自動作成を防ぐがWorkerそのものの存在確認の代替ではない。Admin/Create/Delete権限なし。--force禁止、設定・トラフィック分割の変更は別承認。本番はstaging受入後に別承認。CI/稼働はMuse不要。
+GitHub ActionsはPRのbuild/test/dry-runに秘密を渡さない。実デプロイは別PRで対象アプリ専用の環境 cf-staging / cf-production、既存Worker単位の新Editorを優先（下記の権限検収が前提）、環境別トークン/DB/Storage、デフォルトbranch限定、承認済みcommit、concurrency、権限と対象ID readbackを検証。実トークンはGitHub環境Secretのみ。実際に環境保護が使えるか（Private/プラン差含む）確認。不可能なら手動承認経路を保持し自動デプロイ停止。デプロイworkflow候補は追補により削除した。実account設定・実既存Worker照合・lock・承認gate・stagingテストを別PRで実装・レビュー後のみ導入。cf deploy --no-provision はbinding自動作成を防ぐがWorkerそのものの存在確認の代替ではない。新Individual Workers EditorはWorker作成/削除不可。従来Workers Scripts Editや製品全体のEditorへの自動fallbackは禁止。--force禁止、設定・トラフィック分割の変更は別承認。本番はstaging受入後に別承認。CI/稼働はMuse不要。
 
 ## D1
 SQLは順序固定・追加型、既存migration改変禁止。ローカルSQLite模擬を先行、D1実際のローカル環境は cf d1 migrations apply <reviewed-local-db-id> --local --dir ./migrations のように明示。cfは省略時にremoteを対象にするので注意。実stagingと本番DB ID照合・適用前bookmark/バックアップ・復元手順・行数/整合性確認・失敗時停止を別検収。FreeのTime Travelは7日、長期backupは別の承認済み非公開保存先へ暗号化して扱う。復旧は別承認、他アプリDBや本番の削除なし。
 
 ## Auth / Sync / Storage / Scheduler
-実AuthではOIDC等の確立した認証providerの署名/issuer/audience/期限/失効検査、CSRF・CORS許可origin・セッション管理を選定。client user IDは信用しない。Syncはサーバーprincipalを所有者キー、CASとoperation receiptを同一atomic transaction、同一operation ID・異なるhashは拒否、競合409と差分再取得、tombstone保持、端末失効・暗号化・監査ログ最小化。APP-038の既存実装を正本とし、契約の共通抽出は実証後。Cloudflare固有adapterとSync/Authの純粋ロジックを分離。Storage/Schedulerは選択時に個別のquotaと権利をレビューし、実装するまでbinding/triggerなし。
+実AuthではOIDC等の確立した認証providerの署名/issuer/audience/期限/失効検査、CSRF・CORS許可origin・セッション管理を選定。client user IDは信用しない。Syncはサーバーprincipalを所有者キー、CASとoperation receiptを同一atomic transaction、同一operation ID・異なるhashは拒否、競合409と差分再取得、tombstone保持、端末失効・暗号化・監査ログ最小化。APP-038の既存実装を正本とし、契約の共通抽出は実証後。Cloudflare固有adapterとSync/Authの純粋ロジックを分離。Storage/Schedulerは選択時に個別のquotaと権利をレビューし、実装するまでbinding/triggerなし。R2は未有効化、課金可能なsubscriptionとして別承認。
 
 ## 無料枠・監視
-Workers Free 100,000 requests/day、10ms CPU/invocation（公式2026-12-11照合）。D1 Freeは行読書込・保存量に日次等の制限、超過で失敗する。共有アカウントの予算とstagingを分離して考える。Workers spend limitは全Worker共有、請求の厳密上限ではなく他製品料金対象外、遅延やサブスクリプション料もある。無料枠の存在だけで課金リスクなしと判断しない。R2等の登録要件・支払方法を無断設定しない。警告80%、上限100%はKitの暫定方針。実測・アラート・停止設計は未接続。障害は公式statusとhealth/CIを調べ、同一障害で無限再試行しない。
+Workers Free 100,000 requests/day、10ms CPU/invocation（公式2026-12-11照合）。D1 Freeは行読書込・保存量に日次等の制限、超過で失敗する。共有アカウントの予算とstagingを分離して考える。Workers spend limitは全Worker共有、請求の厳密上限ではなく他製品料金対象外、遅延やサブスクリプション料もある。無料枠の存在だけで課金リスクなしと判断しない。Workers Freeを維持、R2未有効化、Paid限定機能を使用しない。無料上限で停止するリスクとアカウント共有枠の競合を明示。R2は無料枠を超えると課金されるため有効化・支払方法登録禁止。週次usage監査は取得可能範囲のみ、欠測を0と扱わない。警告80%、上限100%はKitの暫定方針。実測・アラート・停止設計は未接続。障害は公式statusとhealth/CIを調べ、同一障害で無限再試行しない。
 
 ## Muse / Session Deck 対応
 非公開台帳に APP-ID、repo、kit commit、staging/prodのWorker/D1等の実ID、plan、所有者、最終監査時刻、権限範囲・usage・CI/health証跡、未検収/次の操作を記録する。Secret値、private URL、学校データを公開Repoに置かない。公開台帳は一般概要と公開可能な参照だけ。Museはread-only observationを提供、Session Deckが正本の対応を保持し、アプリ自体は依存しない。今回は架空profileのみ、実台帳/環境に未接続。
@@ -51,3 +51,12 @@ Workers Free 100,000 requests/day、10ms CPU/invocation（公式2026-12-11照合
 
 ## 並行開発時の確認（2026-12-11）
 共通資産カタログの [CF / SYNC / AUTH](../../docs/TECH_ASSETS.md) を正本索引とし、別Kitの再実装・二重登録をしない。Core必須＋6選択機能の全64組合せを生成試験（有効40、無効24）。Core単独とDB/Monitor付き既定例を実行。認証情報・Cloudflare contextの環境変数を検出したら模擬CIを試験前に停止（値は出力しない）。これはhosted CIの防御であり、手元の保存済みOAuth loginや別CLI経由の実行を完全に封じるsandboxではない。評価用profileの remote_deploy=false は設定契約であり、Cloudflare側の書込拒否を保証するものではない。実CLI再検証はAPP-038のレビュー済みlock後、独立したcredentialなしの環境でのみ行う。実デプロイ用workflowの追加は昇格後の別承認。公式CI文書の build→prebuilt dry-run→同一prebuilt deploy の順序を踏襲し、staging/prodの独立した出力・承認・tokenを使う。正式採用前の反復CLI評価は行わない。
+
+## Muse追加監査の反映（2026-12-11）
+- APP-038のworkerd実測：node:crypto JWK exportが未使用/private fieldをundefined付きで返す問題とES256 dsaEncoding非対応。合成JWKSを公開パラメータに整形し、共有JWTの署名検証のみWebCrypto候補へ変更。秘密鍵混入・弱RSA・issuer/audience/期限等の検査は維持。APP-038 Draft #27でNodeと実workerdを検証、ここにAuthを複製しない。
+- 権限の重要な相違：Museは旧Workers Scripts Editのaccount scopeを確認した。公式2026-11-25更新の https://developers.cloudflare.com/workers/authorization/workers/ と https://developers.cloudflare.com/workers/authorization/ は新Individual Workers EditorをAPI tokenにも提供し、既存Workerへのdeploy可、作成/削除不可と明記。旧権限と新resource scopeを区別する。実アカウントでの提供状況、account-owned token作成画面、cf CLI互換性は未確認。Museにread-only再照合依頼。利用できなければ自動デプロイは停止し、広域権限やアカウント分割へ勝手に移行しない。既存bindingへのdeployのみなら別D1/KV/R2書込権限不要（直接migration等は別承認）。
+- GitHub公式 https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments ：publicは現行プランでEnvironment保護利用可、PrivateはFree/Pro/Teamでrequired reviewers等に制約あり。個別repoの実設定/planは未確認。無料方針を維持し、必要な保護を実現できなければ自動本番deployなし。
+- D1 Free Time Travel 7日（Paid 30日）、復元上限10回/10分/DB。長期backupは別承認の非公開保存先。SQL exportは実行中DBをblockするため本番実行前に影響確認。公式 https://developers.cloudflare.com/d1/reference/time-travel/ 、https://developers.cloudflare.com/d1/best-practices/import-export-data/ 、https://developers.cloudflare.com/d1/platform/limits/ 。R2課金条件は https://developers.cloudflare.com/r2/pricing/ を使用し、未有効化を維持。
+- cfとWranglerのどちらが設定/配備正本かをアプリ別に記録し、交互deployしない。self-update/--force/--temporary-account禁止。schema確認、lock更新と互換性日付更新は同じレビューPR。Node/cf/Wranglerの候補pinは変更しない。
+- 公開台帳はAPP-ID/Kit版/成熟段階等の一般情報、非公開対応表は実ID/CI run/Worker version/plan/監査時刻/次の操作。Muse既存registryを原型とし新管理基盤なし。L0監査の範囲で取得可能な情報のみ、ログ/Analytics権限追加は別承認。実データ・秘密値は保存しない。
+- Preview条件：APP-038 Node/実workerdのRS256+ES256+protocol成功、lock review/commit/npm ci再現、Kit CI、依存ライセンス/install scripts確認、無料運用条件確定。実stagingはPilotの別承認。現在Experimental/Draft維持。課金/実権限/実リソース変更なし。
