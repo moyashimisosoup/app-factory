@@ -60,3 +60,10 @@ Workers Free 100,000 requests/day、10ms CPU/invocation（公式2026-12-11照合
 - cfとWranglerのどちらが設定/配備正本かをアプリ別に記録し、交互deployしない。self-update/--force/--temporary-account禁止。schema確認、lock更新と互換性日付更新は同じレビューPR。Node/cf/Wranglerの候補pinは変更しない。
 - 公開台帳はAPP-ID/Kit版/成熟段階等の一般情報、非公開対応表は実ID/CI run/Worker version/plan/監査時刻/次の操作。Muse既存registryを原型とし新管理基盤なし。L0監査の範囲で取得可能な情報のみ、ログ/Analytics権限追加は別承認。実データ・秘密値は保存しない。
 - Preview条件：APP-038 Node/実workerdのRS256+ES256+protocol成功、lock review/commit/npm ci再現、Kit CI、依存ライセンス/install scripts確認、無料運用条件確定。実stagingはPilotの別承認。現在Experimental/Draft維持。課金/実権限/実リソース変更なし。
+
+## Muse最終確認監査（2026-12-11 21:00 JST）
+- APP-038 #27 HEAD 9bf96cac77b633397d0ba92ecae5551c75c6723d の実workerd 12項目・Node・M1・PostgreSQL CI成功を双方で照合。JWTの秘密鍵フィールド混入検査は維持。現在はDraft評価でありmain/実provider/実D1の検収ではない。
+- 新Individual Worker Editorのaccount-owned API token対応、既存Workerの更新・rollback・secret操作と作成/削除不可、旧Workers Scripts Editのproduct scopeを双方確認。既存bindingの配備とD1直接migration権限は別。Routes/Custom Domainsはzone追加権限等が必要で、今回対象外。Muse L0 tokenのpermission_groups GETは403、現accountでの選択肢とcf実互換性は未確認。Pilot時に別承認の既存staging 1件で検証し、広域権限へのfallbackなし。Dashboardで選択肢の有無を確認するだけならtoken作成不要。
+- 正本はAPP-038 run 48759069833 artifact 16507108924。ZIP SHA256 e342b63fea746ee2f8e24e4f5a5e54fe4e47d18ae1d5589751961ed62f532147、package-lock.json SHA256 c9aee9fc73cd70473cd297d2a91c5c29da511b08421c62569d33044844a4372d。添付実バイト再照合一致。109依存、ライセンス MIT61/Apache-2.0 26/MIT OR Apache-2.0 5/LGPL含む14/CC0 1/ISC 1/0BSD 1。install script 4（esbuild、workerd×2、macOS optional fsevents）。Muse再解決物のhashは異なるので採用しない。
+- テンプレートは package.json / reviewed lock / 自作コードのみ、node_modules・依存バイナリ・offline archiveを同梱しない。sharp/libvips LGPL関連がビルドツール依存であることは実bundle検査と別。再配布時は当該ライセンス/NOTICE/ソース入手義務を個別に確認。メタデータとMuseのscript予備監査は実配布の権利保証ではない。npm auditはMuse側でendpoint遮断、APP-038 CIで固定lockを対象に実行する。監査不能は0件と扱わない。
+- Workers Free維持、R2未有効化、Paid機能なし。Free上限停止・共有枯渇を監視、非公開週次監査・公開台帳の一般情報のみ。追加権限/実トークン/課金/実環境変更なし。Previewは固定lockコミット後の再現性、権利・install scripts・脆弱性確認、Kit生成物CIを条件とする。Pilotの実デプロイは別。
