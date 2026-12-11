@@ -21,11 +21,11 @@ python tests/database_test.py
 # CLIの再評価はAPP-038のレビュー済みlockとruntime結果を待つ
 ```
 
-APP-000は架空fixture専用、実台帳に登録しない。出力先新規のみ。評価configは実account ID・remote_deploy=true・有料planを拒否。staging/productionのWorker名、架空D1 IDを別にする。Workers.dev・preview URL・Cron・外部ルートは未有効化。Core単独も生成可。依存の直接版はAPP-038と同一候補。初回CI 48746829430 のCLI/build/dry-run成功は歴史的証拠として保存。lock未固定・APP-038 runtime失敗が残るので、今後の通常CIは既存の模擬試験だけとし、同じCLI評価を反復しない。APP-038のlockの依存/ライセンス/インストールスクリプトをレビューし、候補の互換性日付2026-11-23とNode 24.22.3で再現性を確認してからPreviewを検討。cfの自動更新・--temporary-accountは禁止。
+APP-000は架空fixture専用、実台帳に登録しない。出力先新規のみ。評価configは実account ID・remote_deploy=true・有料planを拒否。staging/productionのWorker名、架空D1 IDを別にする。Workers.dev・preview URL・Cron・外部ルートは未有効化。Core単独も生成可。Auth/Syncを選択しても参照文書だけが生成される。依存の直接版はAPP-038と同一候補。初回CI 48746829430 のCLI/build/dry-run成功は歴史的証拠として保存。lock未固定・APP-038 runtime失敗が残るので、今後の通常CIは既存の模擬試験だけとし、同じCLI評価を反復しない。APP-038のlockの依存/ライセンス/インストールスクリプトをレビューし、候補の互換性日付2026-11-23とNode 24.22.3で再現性を確認してからPreviewを検討。cfの自動更新・--temporary-accountは禁止。
 
 ## 権限・実デプロイ（今回未実施）
 MuseはMetadata Read-Onlyを原則。Content Read-Onlyは個別承認時だけ。cf cli search / help / schema / dry-runを先に使い、GETの結果は秘密・ID・ログ中の個人情報を除いて返す。実際の変更は行わない。既存OAuth権限を勝手に広げない。
-GitHub ActionsはPRのbuild/test/dry-runに秘密を渡さない。実デプロイは別PRで対象アプリ専用の環境 cf-staging / cf-production、既存Worker/resource scopeのEditor、別アカウント/トークン/DB/Storage、デフォルトbranch限定、承認済みcommit、concurrency、権限と対象ID readbackを検証。実トークンはGitHub環境Secretのみ。実際に環境保護が使えるか（Private/プラン差含む）確認。不可能なら手動承認経路を保持し自動デプロイ停止。テンプレート deploy-candidate.yml.disabled は意図的に無効。実account設定・実既存Worker照合・lock・承認gate・stagingテストを別PRで実装後のみ有効化。cf deploy --no-provision はbinding自動作成を防ぐがWorkerそのものの存在確認の代替ではない。Admin/Create/Delete権限なし。--force禁止、設定・トラフィック分割の変更は別承認。本番はstaging受入後に別承認。CI/稼働はMuse不要。
+GitHub ActionsはPRのbuild/test/dry-runに秘密を渡さない。実デプロイは別PRで対象アプリ専用の環境 cf-staging / cf-production、既存Worker/resource scopeのEditor、別アカウント/トークン/DB/Storage、デフォルトbranch限定、承認済みcommit、concurrency、権限と対象ID readbackを検証。実トークンはGitHub環境Secretのみ。実際に環境保護が使えるか（Private/プラン差含む）確認。不可能なら手動承認経路を保持し自動デプロイ停止。デプロイworkflow候補は追補により削除した。実account設定・実既存Worker照合・lock・承認gate・stagingテストを別PRで実装・レビュー後のみ導入。cf deploy --no-provision はbinding自動作成を防ぐがWorkerそのものの存在確認の代替ではない。Admin/Create/Delete権限なし。--force禁止、設定・トラフィック分割の変更は別承認。本番はstaging受入後に別承認。CI/稼働はMuse不要。
 
 ## D1
 SQLは順序固定・追加型、既存migration改変禁止。ローカルSQLite模擬を先行、D1実際のローカル環境は cf d1 migrations apply <reviewed-local-db-id> --local --dir ./migrations のように明示。cfは省略時にremoteを対象にするので注意。実stagingと本番DB ID照合・適用前bookmark/バックアップ・復元手順・行数/整合性確認・失敗時停止を別検収。FreeのTime Travelは7日、長期backupは別の承認済み非公開保存先へ暗号化して扱う。復旧は別承認、他アプリDBや本番の削除なし。
