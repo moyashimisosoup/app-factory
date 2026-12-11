@@ -11,3 +11,16 @@ test("read-only health and no sensitive route",async()=>{
  assert.equal((await get("/sync")).status,404);
  assert.equal((await get("/health","GET",{})).status,503);
 });
+
+test("production health is distinct and configuration fails closed",async()=>{
+ const req=new Request("https://example.invalid/health");
+ const env={APP_ID:"APP-000",ENVIRONMENT:"production",SECRET:"synthetic-hidden"};
+ const result=await worker.fetch(req,env);
+ assert.deepEqual(await result.json(),{status:"ok",app_id:"APP-000",environment:"production"});
+ for(const e of [{APP_ID:"APP-000",ENVIRONMENT:"unknown"},{APP_ID:"bad",ENVIRONMENT:"staging"}]){
+   assert.equal((await worker.fetch(req,e)).status,503);
+ }
+ for(const path of ["/auth","/records","/admin","/sync","/storage"]){
+   assert.equal((await worker.fetch(new Request("https://example.invalid"+path),env)).status,404);
+ }
+});

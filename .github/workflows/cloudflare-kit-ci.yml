@@ -29,6 +29,18 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24.22.3'
+      - name: Refuse Cloudflare credentials and context before local tests
+        run: |
+          python - <<'PY'
+          import os
+          denied = [key for key, value in os.environ.items() if value and (
+              key.startswith(("CLOUDFLARE_", "CF_API_", "WRANGLER_API_"))
+              or key in ("CF_ACCOUNT_ID", "CF_ZONE_ID", "TUNNEL_MANAGEMENT_TOKEN")
+          )]
+          if denied:
+              raise SystemExit("Cloudflare credentials/context prohibited in this evaluation")
+          print("No Cloudflare credentials/context passed in checked environment")
+          PY
       - name: Validate selected modules and render isolated sample
         run: |
           python -m unittest discover -s kits/cloudflare/scripts -p 'test_*.py' -v
@@ -38,5 +50,20 @@ jobs:
         run: |
           npm test
           python tests/database_test.py
-          test -z "${CLOUDFLARE_API_TOKEN:-}${CLOUDFLARE_ACCOUNT_ID:-}${CLOUDFLARE_API_KEY:-}"
+
+      - name: Generate and test Core-only project
+        run: |
+          python - <<'PY'
+          import json, os, sys
+          from pathlib import Path
+          sys.path.insert(0, "kits/cloudflare/scripts")
+          from render import read, render
+          p = read("kits/cloudflare/profile.example.json")
+          p["modules"] = ["Core"]
+          for e in p["environments"].values():
+              e["d1_id"] = None
+          render(p, Path(os.environ["RUNNER_TEMP"]) / "cf-core-only")
+          PY
+          cd "$RUNNER_TEMP/cf-core-only"
+          npm test
       # CLI build/runtime re-evaluation is deferred to APP-038 and reviewed lock.

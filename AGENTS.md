@@ -49,5 +49,8 @@
 
 - 新規Windowsアプリは [標準配布ビルド入口](docs/WINDOWS_NEW_APP_BUILD.md) を初期設計・ロードマップに含める。本体/Setup一括署名は評価経路から開始し、正式provider・実機・権利ゲートを別途満たす。Web/PWAには要求しない。
 
+## 共通技術資産の選択・還元
+新規・既存アプリの共通機能は [資産カタログ](docs/TECH_ASSETS.md) を先に照合する。各正本を維持、固定版と権利・用途・成熟段階・検証証拠で採用を判断。Experimentalは正式推奨しない。既存部品の改良を優先し、不要な新Repo/重複実装/台帳更新を避ける。CloudflareはAPP-038評価完走までExperimental、Sync/Authは独立候補。実環境・権限・有料契約は別承認。
+
 ## Cloudflare Kit（選択式・評価）
 - 静的WebはGitHub Pages標準を維持。Cloudflare KitはExperimental隔離評価候補。APP-038のruntime/lock評価完走後に正式な推奨・採用判断を行う。既存アプリへ選択を強制しない。Museは読み取り監査、GitHub Actionsが実行主体。無料評価のbuild/dry-runだけを先行し、実staging/本番・リソース作成/削除・権限拡大・課金・既存Wrangler移行は別承認。Factory作成専用PATは変更しない。Basicへの複製は別の権利確認・固定commit同期。
