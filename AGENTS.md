@@ -48,3 +48,6 @@
 - 自作AF-WindowsのMIT適用範囲は [WINDOWS_LICENSE_SCOPE.md](docs/WINDOWS_LICENSE_SCOPE.md)、全文は [LICENSES/AF-WINDOWS-MIT.txt](LICENSES/AF-WINDOWS-MIT.txt)。対象外のFactory本体・個別アプリ・外部コードに適用しない。新規ファイル・外部素材は権利確認の上で範囲を更新し、再配布時はMIT全文・第三者通知を保持。
 
 - 新規Windowsアプリは [標準配布ビルド入口](docs/WINDOWS_NEW_APP_BUILD.md) を初期設計・ロードマップに含める。本体/Setup一括署名は評価経路から開始し、正式provider・実機・権利ゲートを別途満たす。Web/PWAには要求しない。
+
+## Cloudflare Kit（選択式・評価）
+- 静的WebはGitHub Pages標準を維持。API/認証/同期/DB等が必要な案件のみ [Cloudflare Kit](kits/cloudflare/README.md) を選択。Museは読み取り監査、GitHub Actionsが実行主体。無料評価のbuild/dry-runだけを先行し、実staging/本番・リソース作成/削除・権限拡大・課金・既存Wrangler移行は別承認。Factory作成専用PATは変更しない。Basicへの複製は別の権利確認・固定commit同期。

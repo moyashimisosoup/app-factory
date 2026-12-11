@@ -1,0 +1,58 @@
+name: Cloudflare Kit credential-free evaluation
+on:
+  pull_request:
+    paths:
+      - 'kits/cloudflare/**'
+      - '.github/workflows/cloudflare-kit-ci.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'kits/cloudflare/**'
+      - '.github/workflows/cloudflare-kit-ci.yml'
+permissions:
+  contents: read
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      CI: 'true'
+      CF_SEND_TELEMETRY: 'false'
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Validate selected modules and render isolated sample
+        run: |
+          python -m unittest discover -s kits/cloudflare/scripts -p 'test_*.py' -v
+          python kits/cloudflare/scripts/render.py kits/cloudflare/profile.example.json "$RUNNER_TEMP/cf-kit"
+      - name: Local mock tests without credentials
+        working-directory: ${{ runner.temp }}/cf-kit
+        run: |
+          npm test
+          python tests/database_test.py
+          test -z "${CLOUDFLARE_API_TOKEN:-}${CLOUDFLARE_ACCOUNT_ID:-}${CLOUDFLARE_API_KEY:-}"
+      - name: Install exact CLI and bundler versions for evaluation
+        working-directory: ${{ runner.temp }}/cf-kit
+        run: |
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          npm ci --no-audit --no-fund
+          node -e 'const a=require("./node_modules/cf/package.json"); const b=require("./node_modules/wrangler/package.json"); if(a.version!=="1.0.0"||b.version!=="4.163.0")process.exit(1)'
+          npx --no-install cf --version
+          sha256sum package-lock.json
+      - name: Search commands locally; build and dry-run both modes
+        working-directory: ${{ runner.temp }}/cf-kit
+        run: |
+          npx --no-install cf cli search "list D1 databases"
+          npx --no-install cf build --mode staging
+          npx --no-install cf deploy --prebuilt --dry-run --no-provision
+          npx --no-install cf build --mode production
+          npx --no-install cf deploy --prebuilt --dry-run --no-provision
+          echo 'Cloudflare Kit: both credential-free mode dry-runs PASS'

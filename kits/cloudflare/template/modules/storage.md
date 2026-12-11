@@ -1,0 +1,1 @@
+Storage: contract-only. Require per-owner authorization, explicit resource ID per mode, no public buckets, size/quota limits, retention and approved deletion, review R2 billing activation. No runtime binding.
