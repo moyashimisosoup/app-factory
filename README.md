@@ -112,3 +112,6 @@ Windows採用アプリは、初回Setup・更新・復旧・データ保護付�
 
 ## Windows共通基盤のライセンス（限定MIT）
 自作AF-Windowsの対象ソースのみ [MIT](LICENSES/AF-WINDOWS-MIT.txt)。[対象ファイル一覧と権利確認](docs/WINDOWS_LICENSE_SCOPE.md)を参照。App Factory全体・個別アプリ・外部依存物を一律にMIT化するものではない。再利用時は著作権表示とMIT全文、既存・第三者の通知を維持する。正式配布・署名・実アプリ採用は別承認。
+
+## 共通技術資産
+[資産カタログ](docs/TECH_ASSETS.md) で用途・正本・固定版・成熟段階・検証と採用条件を確認できます。各資産の実装と個別アプリの台帳は既存の正本に維持します。
