@@ -133,3 +133,55 @@ raise SystemExit(1)
         core.apply(self.root,p,m,z,trusted_manifest_sha256=d,confirm=True,health=lambda _:True)
         self.assertEqual(self.active(),b"0.2.0")
         self.assertEqual(self.canary.read_bytes(),b"keep")
+
+    def test_explicit_recovery_upgrade_preserves_healthy_previous(self):
+        self.apply("0.1.0");self.apply("0.2.0")
+        damaged=self.root/"versions/0.2.0"/self.p["exe"]
+        damaged.write_bytes(b"broken")
+        with self.assertRaises(w.ValidationError):
+            self.apply("0.3.0")
+        p,m,z,d=self.pkg("0.3.0")
+        with self.assertRaisesRegex(w.ValidationError,"Health"):
+            core.apply(self.root,p,m,z,trusted_manifest_sha256=d,confirm=True,
+                       health=lambda _:False,recovery_upgrade=True)
+        with self.assertRaises(w.ValidationError):
+            self.active()
+        core.recover(self.root,p,confirm=True,recovery_upgrade=True)
+        state=core.apply(self.root,p,m,z,trusted_manifest_sha256=d,confirm=True,
+                         health=lambda _:True,recovery_upgrade=True)
+        self.assertEqual(state["previous"],"0.1.0")
+        self.assertEqual(state["high_water"],"0.3.0")
+        self.assertEqual(damaged.read_bytes(),b"broken")
+        self.assertEqual(self.active(),b"0.3.0")
+        core.rollback(self.root,p,confirm=True)
+        self.assertEqual(self.active(),b"0.1.0")
+        self.assertEqual(self.canary.read_bytes(),b"keep")
+
+    def test_recovery_upgrade_refuses_unknown_or_missing_receipt(self):
+        self.apply("0.1.0")
+        folder=self.root/"versions/0.1.0"
+        unknown=folder/"unknown.dll"
+        unknown.write_bytes(b"keep")
+        p,m,z,d=self.pkg("0.2.0")
+        def apply():
+            return core.apply(self.root,p,m,z,trusted_manifest_sha256=d,confirm=True,
+                              health=lambda _:True,recovery_upgrade=True)
+        with self.assertRaisesRegex(w.ValidationError,"Unknown"):
+            apply()
+        self.assertEqual(unknown.read_bytes(),b"keep")
+        unknown.unlink()
+        (folder/"receipt.json").unlink()
+        with self.assertRaises(OSError):
+            apply()
+        self.assertIsNone(core.state_read(self.root,p)["pending"])
+
+    def test_recovery_upgrade_without_healthy_previous(self):
+        self.apply("0.1.0")
+        (self.root/"versions/0.1.0"/self.p["exe"]).unlink()
+        p,m,z,d=self.pkg("0.2.0")
+        state=core.apply(self.root,p,m,z,trusted_manifest_sha256=d,confirm=True,
+                         health=lambda _:True,recovery_upgrade=True)
+        self.assertIsNone(state["previous"])
+        self.assertEqual(self.active(),b"0.2.0")
+        with self.assertRaises(w.ValidationError):
+            core.rollback(self.root,p,confirm=True)

@@ -52,8 +52,8 @@ New-Item -ItemType Directory -Path (Join-Path $appHome 'data') -Force | Out-Null
 $canary=Join-Path $appHome 'data\keep.txt'
 [IO.File]::WriteAllText($canary,'fictional data')
 $keep=Hash $canary
-function Run-Setup {
-    $proc=Start-Process -FilePath $r.setup.path -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/LANG=japanese','/TASKS=desktopicon') -PassThru
+function Run-Setup($rec=$r) {
+    $proc=Start-Process -FilePath $rec.setup.path -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/LANG=japanese','/TASKS=desktopicon') -PassThru
     if (!$proc.WaitForExit(120000)) {$proc.Kill();throw 'Setup timed out'}
     if ($proc.ExitCode -ne 0){throw "Setup failed: $($proc.ExitCode)"}
 }
@@ -69,7 +69,7 @@ function Launch([string]$ver){
     $res=& (Join-Path $install 'AFLauncher.exe')
     if ($LASTEXITCODE -ne 0 -or ($res -join '').Trim() -ne $ver){throw "Launch failed: $ver"}
     $file=Join-Path $managed ('versions\'+$ver+'\'+$p.exe)
-    $expected=if($ver -eq '0.1.0'){Join-Path $out ('app-payload\signed\'+$p.exe)}else{Join-Path $root ('B-setup\app-payload\signed\'+$p.exe)}
+    $expected=if($ver -eq '0.1.0'){Join-Path $out ('app-payload\signed\'+$p.exe)}elseif($ver -eq '0.2.0'){Join-Path $root ('B-setup\app-payload\signed\'+$p.exe)}else{Join-Path $root ('C-setup\app-payload\signed\'+$p.exe)}
     if ((Hash $file) -ne (Hash $expected) -or (Get-AuthenticodeSignature -LiteralPath $file).SignerCertificate.Thumbprint -ne $cert.Thumbprint -or (Hash $canary) -ne $keep){throw 'Signed app or data mismatch'}
 }
 Run-Maintenance $r 'repair' $false
@@ -96,6 +96,8 @@ Launch '0.1.0'
 [IO.File]::WriteAllText((Join-Path $install 'AFLauncher.exe'),'damaged launcher')
 Run-Maintenance $r 'repair'
 Launch '0.1.0'
+Run-Setup
+Launch '0.1.0'
 $b=Build '0.2.0'
 $bo=Join-Path $root 'B-setup'
 $argsB=$argsSetup.Clone()
@@ -114,6 +116,20 @@ if ((Hash $state) -ne $stateB) { throw 'Rejected maintenance changed state' }
 Run-Maintenance $bReceipt 'recover'
 Run-Maintenance $bReceipt 'rollback'
 Launch '0.1.0'
+$c=Build '0.3.0'
+$co=Join-Path $root 'C-setup'
+$argsC=$argsSetup.Clone()
+$argsC.OutputDirectory=$co
+$cRecord=& "$PSScriptRoot\Build-AFWindowsOfflineSetup.ps1" @c @argsC -Confirm:$false
+$cReceipt=Get-Content -LiteralPath $cRecord -Raw | ConvertFrom-Json
+[IO.File]::WriteAllText($active,'damaged old payload')
+[IO.File]::WriteAllText($worker,'damaged worker before C')
+Run-Maintenance $cReceipt 'update'
+Launch '0.3.0'
+$sc=Get-Content -LiteralPath $state -Raw | ConvertFrom-Json
+if ($sc.previous -ne '0.2.0' -or $sc.high_water -ne '0.3.0' -or [IO.File]::ReadAllText($active) -ne 'damaged old payload') { throw 'Damaged upgrade did not preserve healthy fallback and old files' }
+Run-Maintenance $cReceipt 'rollback'
+Launch '0.2.0'
 $unins=Get-ChildItem -LiteralPath $install -Filter 'unins*.exe' | Select-Object -First 1
 if(!$unins){throw 'Uninstaller missing'}
 $proc=Start-Process -FilePath $unins.FullName -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART') -PassThru

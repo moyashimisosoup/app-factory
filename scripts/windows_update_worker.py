@@ -121,14 +121,14 @@ def main(argv=None):
                 if args.operation in ("repair","update"):
                     fixed.preflight(install,args.bundle_root,p,args.runtime_sha256)
             if args.operation=="recover":
-                result=core.recover(root,p,confirm=True)
+                result=core.recover(root,p,confirm=True,recovery_upgrade=True)
             elif args.operation=="rollback":
                 result=core.rollback(root,p,confirm=True)
             else:
                 if args.operation=="update" and state["active"]!=p["version"]:
                     core.apply(root,p,args.manifest,args.archive,
                                trusted_manifest_sha256=args.trusted_manifest_sha256,
-                               confirm=True,health=smoke)
+                               confirm=True,health=smoke,recovery_upgrade=True)
                 else:
                     # Also permits an interrupted update to finish without
                     # resetting high-water; original receipt must match.

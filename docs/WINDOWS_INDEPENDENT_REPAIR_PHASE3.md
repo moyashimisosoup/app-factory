@@ -30,3 +30,16 @@ entry (requires verified uninstaller ownership), shortcut/registration repair,
 one Setup entry, corrupt state/receipt recovery and direct upgrade from damaged
 active payload, per-user GUI validation. No new license grant, Basic sync,
 production, actual app mutation or paid services.
+
+## Explicit recovery upgrade
+The external maintenance update may accept a damaged current payload only when
+the intact managed state, strict owned receipt, known paths and healthy retained
+previous (if present) can be verified. No damaged file is executed or deleted.
+A new version must still exceed high-water and pass the unchanged independent
+manifest, archive, extraction and smoke gates. The damaged old version is not
+selected as rollback target; a healthy previous is retained if available.
+Ordinary apply, launch and rollback remain strict. External recover can clear a
+failed pending transaction under the same ownership constraints. Missing or
+corrupt pointer/receipt and unknown paths remain fail-closed. A signed C
+fixture upgrades a damaged A after rolling back from healthy B, then rolls
+back C to B. This covers recovery without lowering trust gates.

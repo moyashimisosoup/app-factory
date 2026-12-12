@@ -144,6 +144,56 @@ def verify_version(root,p,ver):
     w.need(receipt.get("version")==ver,"Receipt version mismatch.")
     return check_tree(folder,receipt,p)
 
+def recovery_owned_version(root,p,ver):
+    """Recognize a damaged owned version without trusting or executing its bytes.
+    The local receipt is ownership metadata, not authority to accept a new
+    package. Reject missing/invalid receipt, unknown paths and all links.
+    """
+    w.version(ver)
+    folder=root/"versions"/ver
+    plain(folder,True);plain(folder/"receipt.json")
+    with (folder/"receipt.json").open("rb") as stream:
+        raw=stream.read(MAX_RECEIPT+1)
+    w.need(len(raw)<=MAX_RECEIPT,"Receipt too large.")
+    receipt=json.loads(raw.decode("utf-8"),object_pairs_hook=w.pairs)
+    w.need(type(receipt) is dict and set(receipt)=={"identity","version","manifest_sha256","files"} and
+           receipt["identity"]==identity(p) and receipt["version"]==ver,"Invalid recovery ownership receipt.")
+    w.need(isinstance(receipt["manifest_sha256"],str) and re.fullmatch("[0-9a-f]{64}",receipt["manifest_sha256"]),
+           "Invalid recovery receipt digest.")
+    files=receipt["files"]
+    w.need(type(files) is dict and 0<len(files)<=w.MAX_FILES and p["exe"] in files,"Invalid recovery file receipt.")
+    spellings={}
+    directories=set()
+    for name,digest in files.items():
+        w.need(isinstance(name,str) and 0<len(name)<=240 and isinstance(digest,str) and
+               re.fullmatch("[0-9a-f]{64}",digest),"Invalid recovery file record.")
+        parts=name.split("/")
+        w.need(len(parts)<=24 and parts[0].casefold()!="receipt.json","Invalid recovery path.")
+        for part in parts: w.safe_component(part)
+        for i in range(1,len(parts)+1):
+            prefix="/".join(parts[:i])
+            w.need(spellings.setdefault(prefix.casefold(),prefix)==prefix,"Case-colliding recovery paths.")
+            if i<len(parts): directories.add(prefix)
+    w.need(not (set(files)&directories),"Recovery file/directory collision.")
+    actual=set()
+    healthy=True
+    def fail(error):
+        raise error
+    for current,dirs,names in os.walk(folder,followlinks=False,onerror=fail):
+        current=Path(current);plain(current,True)
+        for name in dirs:
+            path=current/name;plain(path,True)
+            w.need(path.relative_to(folder).as_posix() in directories,"Unknown recovery directory.")
+        for name in names:
+            path=current/name;plain(path)
+            relative=path.relative_to(folder).as_posix()
+            if relative=="receipt.json": continue
+            w.need(relative in files,"Unknown recovery file.")
+            actual.add(relative)
+            if digest_file(path)!=files[relative]: healthy=False
+    return healthy and actual==set(files)
+
+
 def manifest_from_trust(path,expected):
     w.need(isinstance(expected,str) and re.fullmatch("[0-9a-f]{64}",expected),"Independent manifest SHA256 required.")
     plain(Path(path))
@@ -153,14 +203,23 @@ def manifest_from_trust(path,expected):
     w.strict(m,w.MANIFEST_KEYS)
     return m
 
-def apply(root,p,manifest_path,archive,*,trusted_manifest_sha256,confirm=False,health=None):
+def apply(root,p,manifest_path,archive,*,trusted_manifest_sha256,confirm=False,health=None,recovery_upgrade=False):
     w.need(confirm is True and callable(health),"Explicit approval and isolated app health adapter required.")
     w.need(p["rollback_policy"]=="compatible","Data migration requires a separate adapter.")
     root=validated_root(root,p)
     with locked(root):
         s=state_read(root,p)
         w.need(s["pending"] is None,"Recover interrupted update first.")
-        if s["active"]: verify_version(root,p,s["active"])
+        fallback=s["active"]
+        if s["active"]:
+            if recovery_upgrade:
+                w.need(p["update_adapter"]=="offline-fixture","Recovery upgrade is offline evaluation only.")
+                if not recovery_owned_version(root,p,s["active"]):
+                    # Keep the damaged version on disk, never use it as the
+                    # rollback destination. A known healthy previous is retained.
+                    fallback=s["previous"]
+            else:
+                verify_version(root,p,s["active"])
         if s["previous"]: verify_version(root,p,s["previous"])
         m=manifest_from_trust(manifest_path,trusted_manifest_sha256)
         for k in ("app_id","architecture","channel","version"): w.need(m[k]==p[k],"Manifest/profile mismatch.")
@@ -204,15 +263,20 @@ def apply(root,p,manifest_path,archive,*,trusted_manifest_sha256,confirm=False,h
                 check_tree(folder,receipt,p)
                 w.need(state_read(root,p)==pending,"State changed during update.")
                 folder.rename(final)
-                atomic_json(root/STATE,dict(s,active=p["version"],previous=s["active"],pending=None,high_water=p["version"]))
+                atomic_json(root/STATE,dict(s,active=p["version"],previous=fallback,pending=None,high_water=p["version"]))
         return state_read(root,p)
 
-def recover(root,p,*,confirm=False):
+def recover(root,p,*,confirm=False,recovery_upgrade=False):
     w.need(confirm is True,"Explicit recovery confirmation required.")
     root=validated_root(root,p)
     with locked(root):
         s=state_read(root,p)
-        if s["active"]: verify_version(root,p,s["active"])
+        if s["active"]:
+            if recovery_upgrade:
+                w.need(p["update_adapter"]=="offline-fixture","Recovery is offline evaluation only.")
+                recovery_owned_version(root,p,s["active"])
+            else:
+                verify_version(root,p,s["active"])
         if s["previous"]: verify_version(root,p,s["previous"])
         q=s["pending"]
         if q is None: return s
