@@ -28,6 +28,8 @@
 | DESIGN / Design Library | 配色、モーション、アイコン、UI参考資産 | [Session Deck既存台帳](https://github.com/moyashimisosoup/session-deck/tree/main/docs/design-library) 確認版 `fb0cc3594681910feae63b47fbb8fe7180cb96ef` | Preview（資料索引・出典・検索、素材実装検収は個別） | 既存資料台帳あり。各アプリの実採用は未集計 | 資料別ライセンス/通知。素材・索引・本番ARTを区別。二重台帳や素材コピーを作らない |
 | QUALITY / Quality Kit | CI、安全検査、回帰・受入・検収 | 既存Factory [CI](../.github/workflows/ci.yml)、[Windows検収](WINDOWS_ADOPTION_EVIDENCE.md)、各app CI | Experimental（部品は実績あり、独立Kit未抽出） | Factory/Basicおよび各appのCI。共通版の採用数は未確定 | 既存検証を参照・抽出、単一万能CIを強制しない。権利・対象環境別に採用 |
 
+| AI-BRIDGE / AI Bridge | 任意AI入力案・本人確認・分析結果共有の薄い契約層。DATA/AUTH/SYNC/QUALITYを再利用 | [共通設計・採用基準](AI_BRIDGE_EXPERIMENTAL.md)、[評価票](AI_BRIDGE_ADOPTION_REVIEW.md) | Experimental（提案・未実装） | APP-040 [提案 #8](https://github.com/moyashimisosoup/weather-wellness-checker/pull/8)、APP-038 既存AI分析出力・同期を照合。二件目の実アプリ採用未検収 | 独立Repoなし。ローカルJSON・合成データ先行。外部接続/実データ/契約/公開/権利付与は別承認 |
+
 ## 役割・責務
 
 - App Factory：このカタログ、必要時の選択基準、共通テンプレートの正本と検収ゲート。新規アプリでは該当資産の既存版を先に確認する。
