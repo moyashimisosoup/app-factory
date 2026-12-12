@@ -13,7 +13,8 @@ param(
  [Parameter(Mandatory=$true)][ValidatePattern('^[a-fA-F0-9]{40}$')][string]$CertificateThumbprint,
  [Parameter(Mandatory=$true)][string]$OutputDirectory,
  [Parameter(Mandatory=$true)][switch]$OwnReviewedBuild,
- [Parameter(Mandatory=$true)][switch]$ToolRightsReviewed
+ [Parameter(Mandatory=$true)][switch]$ToolRightsReviewed,
+ [switch]$IncludeMaintenanceSetup
 )
 $ErrorActionPreference='Stop'
 if ($env:OS -ne 'Windows_NT' -or !$OwnReviewedBuild -or !$ToolRightsReviewed) { throw 'Reviewed own build and tool rights required' }
@@ -126,6 +127,13 @@ $finalSetup=Join-Path $out 'setup-signed'
 New-Item -ItemType Directory -Path $rawSetup,$finalSetup | Out-Null
 & $iscc "/DPublishDir=$bundle" "/DOutputDirPath=$rawSetup" "/DSetupIconPath=$localIcon" $iss | Out-Host
 if ($LASTEXITCODE -ne 0) { throw 'Setup compile failed' }
+if ($IncludeMaintenanceSetup) {
+    $maintenanceIss=Join-Path $out 'maintenance.iss'
+    & $python "$PSScriptRoot\render_windows_maintenance_setup.py" $setupProfile $maintenanceIss --build-root $bundle --allowlist $allow --bootstrap-sha256 $digest
+    if ($LASTEXITCODE -ne 0) { throw 'Maintenance render failed' }
+    & $iscc "/DPublishDir=$bundle" "/DOutputDirPath=$rawSetup" "/DSetupIconPath=$localIcon" $maintenanceIss | Out-Host
+    if ($LASTEXITCODE -ne 0) { throw 'Maintenance compile failed' }
+}
 foreach($entry in $before){ if ((Hash (Join-Path $bundle $entry.name)) -ne $entry.sha256) { throw 'Bundled bytes changed' } }
 $setupName="$app-Setup.exe"
 $rawExe=Join-Path $rawSetup $setupName
@@ -134,6 +142,14 @@ $signedResult=& "$PSScriptRoot\Sign-AFLocalExecutableCopy.ps1" -InputFile $rawEx
 if ($signedResult.Redistribute -or $signedResult.Scope -ne 'LocalEvaluationOnly' -or $signedResult.SignerThumbprint -ne $CertificateThumbprint -or (Hash $finalExe) -ne $signedResult.OutputSha256) { throw 'Final Setup signing mismatch' }
 foreach($j in 0..3){if ((Hash $destinations[$j]) -ne $inputs[$j].sha -or (Hash $inputs[$j].path) -ne $inputs[$j].sha) {throw 'Reviewed inputs changed'}}
 $record=[ordered]@{schema_version=1;app_id=$app;version=$version;mode='local-offline-evaluation';production_eligible=$false;publication_authorized=$false;setup=@{name=$setupName;path=$finalExe;size=(Get-Item -LiteralPath $finalExe).Length;sha256=(Hash $finalExe)};manifest_sha256=$digest;signer_thumbprint=$CertificateThumbprint;bundled_files=$before;dependency_notice_sha256=$DependencyNoticeSha256.ToLowerInvariant()}
+if ($IncludeMaintenanceSetup) {
+    $maintenanceName="$app-Maintenance.exe"
+    $rawMaintenance=Join-Path $rawSetup $maintenanceName
+    $finalMaintenance=Join-Path $finalSetup $maintenanceName
+    $mr=& "$PSScriptRoot\Sign-AFLocalExecutableCopy.ps1" -InputFile $rawMaintenance -ExpectedSha256 (Hash $rawMaintenance) -CertificateThumbprint $CertificateThumbprint -OutputFile $finalMaintenance -OwnReviewedArtifact -Confirm:$false
+    if ($mr.Redistribute -or $mr.Scope -ne 'LocalEvaluationOnly' -or $mr.SignerThumbprint -ne $CertificateThumbprint -or (Hash $finalMaintenance) -ne $mr.OutputSha256) { throw 'Maintenance signing mismatch' }
+    $record['maintenance_setup']=@{name=$maintenanceName;path=$finalMaintenance;size=(Get-Item -LiteralPath $finalMaintenance).Length;sha256=(Hash $finalMaintenance)}
+}
 $recordPath=Join-Path $out 'offline-setup-receipt.json'
 Json $recordPath $record
 Write-Output $recordPath

@@ -34,7 +34,7 @@ function Build([string]$ver){
 }
 $a=Build '0.1.0'
 $out=Join-Path $root 'setup'
-$argsSetup=@{Icon=$ico;IconSha256=(Hash $ico);DependencyNotice=$notice;DependencyNoticeSha256=(Hash $notice);ToolRightsReviewed=$true;OutputDirectory=$out}
+$argsSetup=@{Icon=$ico;IconSha256=(Hash $ico);DependencyNotice=$notice;DependencyNoticeSha256=(Hash $notice);ToolRightsReviewed=$true;IncludeMaintenanceSetup=$true;OutputDirectory=$out}
 & "$PSScriptRoot\Build-AFWindowsOfflineSetup.ps1" @a @argsSetup -WhatIf
 if (Test-Path -LiteralPath $out) { throw 'WhatIf wrote output' }
 $record=& "$PSScriptRoot\Build-AFWindowsOfflineSetup.ps1" @a @argsSetup -Confirm:$false
@@ -57,13 +57,22 @@ function Run-Setup {
     if (!$proc.WaitForExit(120000)) {$proc.Kill();throw 'Setup timed out'}
     if ($proc.ExitCode -ne 0){throw "Setup failed: $($proc.ExitCode)"}
 }
+function Run-Maintenance($rec,[string]$mode,[bool]$expectSuccess=$true) {
+    if (!$rec.maintenance_setup -or (Hash $rec.maintenance_setup.path) -ne $rec.maintenance_setup.sha256 -or (Get-AuthenticodeSignature -LiteralPath $rec.maintenance_setup.path).SignerCertificate.Thumbprint -ne $cert.Thumbprint) { throw 'Maintenance receipt mismatch' }
+    $arguments=@('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/LANG=japanese')
+    if ($mode) { $arguments+=('/AFMAINTENANCE='+$mode) }
+    $proc=Start-Process -FilePath $rec.maintenance_setup.path -ArgumentList $arguments -PassThru
+    if (!$proc.WaitForExit(120000)) {$proc.Kill();throw 'Maintenance timed out'}
+    if (($proc.ExitCode -eq 0) -ne $expectSuccess) { throw "Unexpected maintenance exit: $($proc.ExitCode) for $mode" }
+}
 function Launch([string]$ver){
     $res=& (Join-Path $install 'AFLauncher.exe')
     if ($LASTEXITCODE -ne 0 -or ($res -join '').Trim() -ne $ver){throw "Launch failed: $ver"}
     $file=Join-Path $managed ('versions\'+$ver+'\'+$p.exe)
-    $expected=if($ver -eq '0.1.0'){Join-Path $out ('app-payload\signed\'+$p.exe)}else{Join-Path $root ('B-package\signed\'+$p.exe)}
+    $expected=if($ver -eq '0.1.0'){Join-Path $out ('app-payload\signed\'+$p.exe)}else{Join-Path $root ('B-setup\app-payload\signed\'+$p.exe)}
     if ((Hash $file) -ne (Hash $expected) -or (Get-AuthenticodeSignature -LiteralPath $file).SignerCertificate.Thumbprint -ne $cert.Thumbprint -or (Hash $canary) -ne $keep){throw 'Signed app or data mismatch'}
 }
+Run-Maintenance $r 'repair' $false
 Run-Setup
 Launch '0.1.0'
 foreach($path in @($desktop,$menu,$key,$arp,(Join-Path $install 'AF-WINDOWS-MIT.txt'),(Join-Path $install 'dependency-notice.txt'))){if(!(Test-Path -LiteralPath $path)){throw 'Registration or notice missing'}}
@@ -71,15 +80,34 @@ foreach($file in @('AFLauncher.exe','af-update-worker.exe')){
     $entry=$r.bundled_files|Where-Object {$_.name -ceq $file}
     if((Hash (Join-Path $install $file)) -ne $entry.sha256 -or (Get-AuthenticodeSignature -LiteralPath (Join-Path $install $file)).SignerCertificate.Thumbprint -ne $cert.Thumbprint){throw 'Installed runtime signer or byte mismatch'}
 }
-$b=Build '0.2.0'
-$bo=Join-Path $root 'B-package'
-$br=& "$PSScriptRoot\Build-AFWindowsLocalPayload.ps1" @b -OutputDirectory $bo -Confirm:$false
-$bd=Get-Content -LiteralPath $br -Raw | ConvertFrom-Json
-$md=($bd.files|Where-Object {$_.name -eq 'manifest.json'}).sha256
 $worker=Join-Path $install 'af-update-worker.exe'
-& $worker --profile $b.Profile --managed-root $managed apply --manifest (Join-Path $bo 'package\manifest.json') --archive (Join-Path $bo ('package\'+$p.app_id+'-update.zip')) --trusted-manifest-sha256 $md --confirm | Out-Host
-if($LASTEXITCODE -ne 0){throw 'Installed worker update failed'}
-Launch '0.2.0'
+$active=Join-Path $managed ('versions\0.1.0\'+$p.exe)
+$state=Join-Path $managed 'active-state.json'
+$stateA=Hash $state
+[IO.File]::WriteAllText($active,'damaged app')
+[IO.File]::WriteAllText($worker,'damaged worker')
+$damagedWorker=Hash $worker
+$damagedApp=Hash $active
+Run-Maintenance $r '' $false
+if ((Hash $active) -ne $damagedApp -or (Hash $state) -ne $stateA) { throw 'Unselected maintenance wrote changes' }
+Run-Maintenance $r 'repair'
+if ((Hash $active) -ne (Hash (Join-Path $out ('app-payload\signed\'+$p.exe))) -or (Hash $state) -ne $stateA -or (Hash $worker) -ne $damagedWorker) { throw 'Independent repair mismatch' }
+Run-Setup
+Launch '0.1.0'
+$b=Build '0.2.0'
+$bo=Join-Path $root 'B-setup'
+$argsB=$argsSetup.Clone()
+$argsB.OutputDirectory=$bo
+$bRecord=& "$PSScriptRoot\Build-AFWindowsOfflineSetup.ps1" @b @argsB -Confirm:$false
+$bReceipt=Get-Content -LiteralPath $bRecord -Raw | ConvertFrom-Json
+[IO.File]::WriteAllText($worker,'damaged worker again')
+$damagedWorker=Hash $worker
+Run-Maintenance $bReceipt 'update'
+$stateB=Hash $state
+if ((Hash $worker) -ne $damagedWorker -or (Hash $canary) -ne $keep) { throw 'Independent update touched fixed runtime or data' }
+Run-Maintenance $r 'repair' $false
+Run-Maintenance $bReceipt 'update' $false
+if ((Hash $state) -ne $stateB) { throw 'Rejected maintenance changed state' }
 Run-Setup
 Launch '0.2.0'
 & $worker --profile (Join-Path $install 'app-dist.json') --managed-root $managed rollback --confirm | Out-Host
@@ -93,4 +121,4 @@ if($proc.ExitCode -ne 0){throw 'Uninstall failed'}
 for($j=0;$j -lt 60 -and ((Test-Path -LiteralPath (Join-Path $install 'AFLauncher.exe')) -or (Test-Path -LiteralPath $key) -or (Test-Path -LiteralPath $arp) -or (Test-Path -LiteralPath $desktop) -or (Test-Path -LiteralPath $menu));$j++){Start-Sleep -Seconds 1}
 foreach($path in @((Join-Path $install 'AFLauncher.exe'),$key,$arp,$desktop,$menu)){if(Test-Path -LiteralPath $path){throw 'Owned registration remains'}}
 if((Hash $canary) -ne $keep -or !(Test-Path -LiteralPath (Join-Path $managed ('versions\0.2.0\'+$p.exe)))){throw 'Uninstall lost data/version'}
-Write-Host "Own-use signed offline Setup install/launch/A-B/reinstall/rollback/uninstall and data preservation PASS; Setup bytes=$($r.setup.size)"
+Write-Host "Own-use signed offline Setup install/independent repair/update/reinstall/rollback/uninstall and data preservation PASS; Setup bytes=$($r.setup.size)"
