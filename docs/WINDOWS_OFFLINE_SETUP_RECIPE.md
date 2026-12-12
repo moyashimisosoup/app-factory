@@ -18,10 +18,10 @@ Hosted CIでは架空ソースと実ローカル署名で、Setup生成・初回
 `install_setup` と `maintenance_setup` は内部構成・診断用の記録であり、
 隣に配置する必要はない。通常のオプションなしビルドは変更しない。
 導入登録の有無を検査して初回導入または修復・同梱版更新・同版再導入・
-互換旧版復帰・中断整理・データ保持削除を提示する。再導入は同版修復後に
+互換旧版復帰・中断整理・版管理記録復元・データ保持削除を提示する。再導入は同版修復後に
 通常の導入エンジンを実行してリンクを再作成する。処理は逐次であり、
 後半失敗時は修復済み本体を残し、再試行を案内する。
 部分欠損登録・非標準導入先・破損state/receiptを推測して上書きしない。
-silent操作は `/AFOPERATION=install|repair|update|reinstall|rollback|recover|uninstall`
+silent操作は `/AFOPERATION=install|repair|update|reinstall|rollback|recover|restore-state|uninstall`
 のうち明示した1操作のみ（導入状態が合うこと）。通常利用は日本語GUI。
 既存ユーザーへの移行、正式配布、追加権利付与、物理PC検収は別。

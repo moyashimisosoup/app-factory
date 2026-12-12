@@ -232,8 +232,21 @@ raise SystemExit(1)
         (self.root/core.STATE_MIRROR).unlink()
         with self.assertRaisesRegex(w.ValidationError,"Incomplete"):
             core.recover_state(self.root,self.p,confirm=True)
+        (self.root/core.MIRROR_MARKER).unlink()
+        with self.assertRaisesRegex(w.ValidationError,"Incomplete"):
+            core.recover_state(self.root,self.p,confirm=True)
 
     def test_legacy_root_state_recovery_refused(self):
         self.apply("0.1.0")
         with self.assertRaisesRegex(w.ValidationError,"No recorded"):
             core.recover_state(self.root,self.p,confirm=True)
+
+    def test_mirror_required_even_if_both_recovery_files_disappear(self):
+        self.root=core.initialize(self.base/"mirrored",self.p,mirrored=True)
+        self.apply("0.1.0")
+        self.assertNotEqual(w.read_json(self.root/core.MARKER),core.identity(self.p))
+        (self.root/core.STATE_MIRROR).unlink()
+        (self.root/core.MIRROR_MARKER).unlink()
+        with self.assertRaisesRegex(w.ValidationError,"Incomplete"):
+            self.active()
+        self.assertEqual((self.root/"versions/0.1.0"/self.p["exe"]).read_bytes(),b"0.1.0")

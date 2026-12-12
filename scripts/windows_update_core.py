@@ -47,14 +47,17 @@ def initialize(root,p,*,mirrored=False):
     root=path_root(root)
     ident=identity(p)
     w.need(p["rollback_policy"]=="compatible","Migration adapter required.")
+    w.need(not mirrored or p["update_adapter"]=="offline-fixture","Mirrored state is offline evaluation only.")
     root.mkdir()
-    (root/MARKER).write_text(json.dumps(ident),encoding="utf-8")
+    # An old worker must reject a mirrored root rather than silently bypass
+    # its two-copy state gate. Legacy roots retain the original marker format.
+    marker={"identity":ident,"state_format":"mirrored-v1"} if mirrored else ident
+    (root/MARKER).write_text(json.dumps(marker),encoding="utf-8")
     (root/"versions").mkdir()
     (root/"staging").mkdir()
     (root/LOCK).write_bytes(b"\0")
     initial={"identity":ident,"active":None,"previous":None,"pending":None,"high_water":None}
     if mirrored:
-        w.need(p["update_adapter"]=="offline-fixture","Mirrored state is offline evaluation only.")
         atomic_json(root/MIRROR_MARKER,ident)
         atomic_json(root/STATE_MIRROR,initial)
     atomic_json(root/STATE,initial)
@@ -63,7 +66,9 @@ def initialize(root,p,*,mirrored=False):
 def validated_root(root,p):
     root=path_root(root)
     plain(root,True);plain(root/MARKER);plain(root/LOCK)
-    w.need(w.read_json(root/MARKER)==identity(p),"Managed root identity mismatch.")
+    ident=identity(p)
+    marker=w.read_json(root/MARKER)
+    w.need(marker in (ident,{"identity":ident,"state_format":"mirrored-v1"}),"Managed root identity mismatch.")
     for name in ("versions","staging"): plain(root/name,True)
     return root
 
@@ -126,11 +131,16 @@ def mirror_enabled(root,p):
     mirror=root/STATE_MIRROR
     present=marker.exists() or marker.is_symlink()
     companion=mirror.exists() or mirror.is_symlink()
-    w.need(present==companion,"Incomplete recovery record.")
+    ident=identity(p)
+    plain(root/MARKER)
+    recorded=w.read_json(root/MARKER)
+    mirrored=recorded=={"identity":ident,"state_format":"mirrored-v1"}
+    w.need(mirrored or recorded==ident,"Managed root identity mismatch.")
+    w.need(present==companion==mirrored,"Incomplete recovery record.")
     if present:
         plain(marker);plain(mirror)
         w.need(w.read_json(marker)==identity(p),"State recovery identity mismatch.")
-    return present
+    return mirrored
 
 
 def state_read(root,p):
