@@ -13,6 +13,7 @@ import sys
 import tempfile
 import windows_dist as w
 import windows_update_core as core
+import windows_maintenance as maintenance
 
 def reset_dll_directory():
     # A frozen Windows worker must not lend its extracted DLL directory to
@@ -70,7 +71,7 @@ def main(argv=None):
     subs=parser.add_subparsers(dest="command",required=True)
     for name in ("initialize","recover","rollback"):
         s=subs.add_parser(name);s.add_argument("--confirm",action="store_true")
-    for name in ("apply","bootstrap"):
+    for name in ("apply","bootstrap","repair"):
         a=subs.add_parser(name)
         a.add_argument("--manifest",type=Path,required=True)
         a.add_argument("--archive",type=Path,required=True)
@@ -93,6 +94,10 @@ def main(argv=None):
             result=core.apply(root,p,args.manifest,args.archive,
                               trusted_manifest_sha256=args.trusted_manifest_sha256,
                               confirm=args.confirm,health=smoke)
+        elif args.command=="repair":
+            result=maintenance.repair(root,p,args.manifest,args.archive,
+                                      trusted_manifest_sha256=args.trusted_manifest_sha256,
+                                      confirm=args.confirm,health=smoke)
         elif args.command=="recover": result=core.recover(root,p,confirm=args.confirm)
         elif args.command=="rollback": result=core.rollback(root,p,confirm=args.confirm)
         elif args.command=="launch": return launch(root,p)
