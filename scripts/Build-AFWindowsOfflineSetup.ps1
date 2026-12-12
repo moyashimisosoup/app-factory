@@ -104,6 +104,16 @@ foreach($name in $runtimeNames){
 $mit=Plain (Join-Path $PSScriptRoot '..\LICENSES\AF-WINDOWS-MIT.txt') $false
 [IO.File]::Copy($mit,(Join-Path $bundle 'AF-WINDOWS-MIT.txt'),$false)
 $names=@($runtimeNames)+@('app-dist.json','dependency-notice.txt','AF-WINDOWS-MIT.txt')
+if ($IncludeMaintenanceSetup) {
+    $ident=@{}
+    foreach($key in @('app_id','installer_guid','exe','architecture','channel','data_schema','rollback_policy','signing_policy')) {
+        $ident[$key]=$profileData.$key
+    }
+    $fixedHashes=@{}
+    foreach($name in $names) { $fixedHashes[$name]=Hash (Join-Path $bundle $name) }
+    Json (Join-Path $bundle 'af-runtime-receipt.json') @{schema_version=1;identity=$ident;version=$version;files=$fixedHashes}
+    $names+='af-runtime-receipt.json'
+}
 foreach($name in @('manifest.json','manifest.p7s',"$app-update.zip")){
     $src=Join-Path $payloadOut ('package\'+$name)
     $entry=$receipt.files|Where-Object {$_.name -ceq $name}

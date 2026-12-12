@@ -14,6 +14,7 @@ import tempfile
 import windows_dist as w
 import windows_update_core as core
 import windows_maintenance as maintenance
+import windows_fixed_runtime as fixed
 
 def reset_dll_directory():
     # A frozen Windows worker must not lend its extracted DLL directory to
@@ -77,6 +78,15 @@ def main(argv=None):
         a.add_argument("--archive",type=Path,required=True)
         a.add_argument("--trusted-manifest-sha256",required=True)
         a.add_argument("--confirm",action="store_true")
+    a=subs.add_parser("maintain")
+    a.add_argument("--operation", choices=("repair","update","rollback","recover"), required=True)
+    a.add_argument("--install-root", type=Path, required=True)
+    a.add_argument("--bundle-root", type=Path, required=True)
+    a.add_argument("--runtime-sha256", required=True)
+    a.add_argument("--manifest", type=Path, required=True)
+    a.add_argument("--archive", type=Path, required=True)
+    a.add_argument("--trusted-manifest-sha256", required=True)
+    a.add_argument("--confirm", action="store_true")
     subs.add_parser("launch")
     subs.add_parser("status")
     args=parser.parse_args(argv)
@@ -98,6 +108,40 @@ def main(argv=None):
             result=maintenance.repair(root,p,args.manifest,args.archive,
                                       trusted_manifest_sha256=args.trusted_manifest_sha256,
                                       confirm=args.confirm,health=smoke)
+        elif args.command=="maintain":
+            w.need(args.confirm, "Explicit maintenance approval required.")
+            install=fixed.registered_install(p,root,args.install_root)
+            root=core.validated_root(root,p)
+            # Validate all fixed paths before payload writes. The Setup mutex
+            # excludes other Setup instances; each phase shares the core lock.
+            # A completed payload update with incomplete runtime restoration
+            # can be retried using the exact same trusted package.
+            with core.locked(root):
+                state=core.state_read(root,p)
+                if args.operation in ("repair","update"):
+                    fixed.preflight(install,args.bundle_root,p,args.runtime_sha256)
+            if args.operation=="recover":
+                result=core.recover(root,p,confirm=True)
+            elif args.operation=="rollback":
+                result=core.rollback(root,p,confirm=True)
+            else:
+                if args.operation=="update" and state["active"]!=p["version"]:
+                    core.apply(root,p,args.manifest,args.archive,
+                               trusted_manifest_sha256=args.trusted_manifest_sha256,
+                               confirm=True,health=smoke)
+                else:
+                    # Also permits an interrupted update to finish without
+                    # resetting high-water; original receipt must match.
+                    maintenance.repair(root,p,args.manifest,args.archive,
+                                       trusted_manifest_sha256=args.trusted_manifest_sha256,
+                                       confirm=True,health=smoke)
+                with core.locked(root):
+                    state=core.state_read(root,p)
+                    w.need(state["pending"] is None and state["active"]==p["version"],
+                           "State changed before fixed runtime restoration.")
+                    core.verify_version(root,p,p["version"])
+                    count=fixed.restore(install,args.bundle_root,p,args.runtime_sha256)
+                    result={"status":"maintained","version":p["version"],"runtime_restored":count}
         elif args.command=="recover": result=core.recover(root,p,confirm=args.confirm)
         elif args.command=="rollback": result=core.rollback(root,p,confirm=args.confirm)
         elif args.command=="launch": return launch(root,p)

@@ -36,18 +36,22 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 [CustomMessages]
 japanese.Caption=オフラインメンテナンス
 japanese.Description=同梱版：@@VERSION@@（自分用評価）
-japanese.Instruction=アプリを保存して終了してください。データ・設定を保持します。起動用ファイルや登録の修復は通常Setupで別途行います。
+japanese.Instruction=アプリを保存して終了してください。データ・設定を保持します。本体と起動用ファイルを検証済みの同梱物から復元します。
 japanese.Repair=同一版を修復（元の配布物が必要）
 japanese.Update=同梱版へ更新（現在の版が正常な場合のみ）
+japanese.Rollback=旧版に戻す（互換性確認済みの場合）
+japanese.Recover=中断した更新を整理する
 japanese.Run=実行
 japanese.NotRegistered=標準の登録済み導入先が確認できません。新規導入には通常Setupを使ってください。
 japanese.NoAction=操作が指定されていません。
 japanese.Failed=メンテナンスに失敗しました。版・元の配布物・アプリの終了状態を確認してください。データは削除していません。
 english.Caption=Offline maintenance
 english.Description=Bundled version: @@VERSION@@ (own-use evaluation)
-english.Instruction=Save and close the app. User data and settings are retained. Use normal Setup separately for launcher and registration repair.
+english.Instruction=Save and close the app. User data and settings are retained. Restore application and owned launcher files from the reviewed bundle.
 english.Repair=Repair exact installed version (original package required)
 english.Update=Update to bundled version (healthy current version only)
+english.Rollback=Roll back to retained compatible version
+english.Recover=Recover interrupted update
 english.Run=Run
 english.NotRegistered=Registered default installation not found. Use normal Setup for a new installation.
 english.NoAction=No operation selected.
@@ -55,6 +59,8 @@ english.Failed=Maintenance failed. Check the version, original package and wheth
 [Files]
 Source: "{#PublishDir}\af-update-worker.exe"; Flags: dontcopy noencryption
 Source: "{#PublishDir}\app-dist.json"; Flags: dontcopy noencryption
+Source: "{#PublishDir}\AFLauncher.exe"; Flags: dontcopy noencryption
+Source: "{#PublishDir}\af-runtime-receipt.json"; Flags: dontcopy noencryption
 Source: "{#PublishDir}\initial\manifest.json"; Flags: dontcopy noencryption
 Source: "{#PublishDir}\initial\@@ARCHIVE@@"; Flags: dontcopy noencryption
 Source: "{#PublishDir}\initial\manifest.p7s"; Flags: dontcopy noencryption
@@ -70,6 +76,8 @@ begin
     CustomMessage('Description'), CustomMessage('Instruction'), True, False);
   Choice.Add(CustomMessage('Repair'));
   Choice.Add(CustomMessage('Update'));
+  Choice.Add(CustomMessage('Rollback'));
+  Choice.Add(CustomMessage('Recover'));
   Choice.SelectedValueIndex := 0;
 end;
 
@@ -97,9 +105,10 @@ begin
   if WizardSilent then Action := ExpandConstant('{param:AFMAINTENANCE|}')
   else if Choice.SelectedValueIndex=0 then Action := 'repair'
   else if Choice.SelectedValueIndex=1 then Action := 'update'
+  else if Choice.SelectedValueIndex=2 then Action := 'rollback'
+  else if Choice.SelectedValueIndex=3 then Action := 'recover'
   else Action := '';
-  if Action='update' then Action := 'apply';
-  if (Action<>'repair') and (Action<>'apply') then Exit;
+  if (Action<>'repair') and (Action<>'update') and (Action<>'rollback') and (Action<>'recover') then Exit;
   if FinishedOperation then begin
     Result := '';
     Exit;
@@ -108,10 +117,14 @@ begin
   try
     ExtractTemporaryFile('af-update-worker.exe');
     ExtractTemporaryFile('app-dist.json');
+    ExtractTemporaryFile('AFLauncher.exe');
+    ExtractTemporaryFile('af-runtime-receipt.json');
+    ExtractTemporaryFile('dependency-notice.txt');
+    ExtractTemporaryFile('AF-WINDOWS-MIT.txt');
     ExtractTemporaryFile('manifest.json');
     ExtractTemporaryFile('@@ARCHIVE@@');
     Args := ExpandConstant('--profile "{tmp}\app-dist.json" --managed-root "{localappdata}\@@APP_ID@@\managed" '+
-      Action+' --manifest "{tmp}\manifest.json" --archive "{tmp}\@@ARCHIVE@@" --trusted-manifest-sha256 @@DIGEST@@ --confirm');
+      'maintain --operation '+Action+' --install-root "{localappdata}\Programs\@@APP_ID@@" --bundle-root "{tmp}" --runtime-sha256 @@RUNTIME_DIGEST@@ --manifest "{tmp}\manifest.json" --archive "{tmp}\@@ARCHIVE@@" --trusted-manifest-sha256 @@DIGEST@@ --confirm');
     if not Exec(ExpandConstant('{tmp}\af-update-worker.exe'), Args, ExpandConstant('{tmp}'), SW_HIDE, ewWaitUntilTerminated, ExitCode) then Exit;
     if ExitCode<>0 then Exit;
     FinishedOperation := True;

@@ -91,8 +91,10 @@ $damagedApp=Hash $active
 Run-Maintenance $r '' $false
 if ((Hash $active) -ne $damagedApp -or (Hash $state) -ne $stateA) { throw 'Unselected maintenance wrote changes' }
 Run-Maintenance $r 'repair'
-if ((Hash $active) -ne (Hash (Join-Path $out ('app-payload\signed\'+$p.exe))) -or (Hash $state) -ne $stateA -or (Hash $worker) -ne $damagedWorker) { throw 'Independent repair mismatch' }
-Run-Setup
+if ((Hash $active) -ne (Hash (Join-Path $out ('app-payload\signed\'+$p.exe))) -or (Hash $state) -ne $stateA -or (Hash $worker) -eq $damagedWorker) { throw 'Independent repair mismatch' }
+Launch '0.1.0'
+[IO.File]::WriteAllText((Join-Path $install 'AFLauncher.exe'),'damaged launcher')
+Run-Maintenance $r 'repair'
 Launch '0.1.0'
 $b=Build '0.2.0'
 $bo=Join-Path $root 'B-setup'
@@ -104,14 +106,13 @@ $bReceipt=Get-Content -LiteralPath $bRecord -Raw | ConvertFrom-Json
 $damagedWorker=Hash $worker
 Run-Maintenance $bReceipt 'update'
 $stateB=Hash $state
-if ((Hash $worker) -ne $damagedWorker -or (Hash $canary) -ne $keep) { throw 'Independent update touched fixed runtime or data' }
-Run-Maintenance $r 'repair' $false
-Run-Maintenance $bReceipt 'update' $false
-if ((Hash $state) -ne $stateB) { throw 'Rejected maintenance changed state' }
-Run-Setup
+if ((Hash $worker) -eq $damagedWorker -or (Hash $canary) -ne $keep) { throw 'Independent update failed to restore runtime or preserve data' }
 Launch '0.2.0'
-& $worker --profile (Join-Path $install 'app-dist.json') --managed-root $managed rollback --confirm | Out-Host
-if($LASTEXITCODE -ne 0){throw 'Rollback failed'}
+Run-Maintenance $r 'repair' $false
+Run-Maintenance $bReceipt 'update'
+if ((Hash $state) -ne $stateB) { throw 'Rejected maintenance changed state' }
+Run-Maintenance $bReceipt 'recover'
+Run-Maintenance $bReceipt 'rollback'
 Launch '0.1.0'
 $unins=Get-ChildItem -LiteralPath $install -Filter 'unins*.exe' | Select-Object -First 1
 if(!$unins){throw 'Uninstaller missing'}
