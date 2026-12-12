@@ -48,6 +48,7 @@ def check_tree(value, depth=0):
             check_tree(child, depth+1)
     elif type(value) is float:
         need(math.isfinite(value), "nonfinite")
+        need(not value.is_integer() or abs(value) <= 9007199254740991, "unsafe_integer")
     elif type(value) is int:
         need(abs(value) <= 9007199254740991, "unsafe_integer")
     elif type(value) is str:

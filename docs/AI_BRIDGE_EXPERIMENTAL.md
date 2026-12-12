@@ -151,3 +151,30 @@ Stableは実ユーザー検収・セキュリティ・運用・権利・復旧�
 - APP-040 [PR #8](https://github.com/moyashimisosoup/weather-wellness-checker/pull/8) の HEAD 13fc173f4bd9dbfc10957cc3ddd88a529ff5fae5 で、既存makeRecordとprepareScheduledを直接使用する隔離adapter・8試験を追加、[Node/ブラウザCI](https://github.com/moyashimisosoup/weather-wellness-checker/actions/runs/48989142495) 成功。後続HEAD 59e1f81275c48862714c6766aad499c9e0bf2d07 で固有draft schemaと合成JSON例を追加、[CI](https://github.com/moyashimisosoup/weather-wellness-checker/actions/runs/48989326240) 検証中。通常UI・保存・公開は未変更。APP-040の実モデルは使用したが、保存commit/実利用UI/外部接続は未実装。気象分析を出さず既存定時件数・日数のみ。汎用JSON Schema validatorの検収は未完。
 - APP-038 [担当評価PR #50](https://github.com/moyashimisosoup/time-estimate-checker/pull/50)、固定HEAD 4aebc46ead558713abcd510658f7d9ba37f66089 は採用候補。事後記録案・任意の事前入力候補・期間指定の集計出力を優先し、自動タイマー操作/削除/外部接続を保留または対象外。既存分析/retrospective/SYNC/CASを再利用する。担当の複数件draft案と共通envelope単件案は未調整。初期は単件の共通envelope＋固有payloadを比較し、複数件・prospectiveは別契約・レビュー。担当PRの内容を無断変更しない。
 - 移植性の判定は二件目で実コードを検証してから。契約の重複検出、厳格パース境界、日時精度とIANA zone、previewの表現、管理フィールド拒否、分析投影の共通化候補を比較する。現段階はExperimentalのまま。新規repo、共通SDKの配布、権利付与、実データ転送・サービス契約なし。
+
+## E2a / 共通境界の比較候補（2026-12-13 JST）
+
+APP-038 #50 HEAD 478a09a4342a3a72b2cd96bb2397eb50882e9d0e で単件retrospective draftを
+既存makeCore.retrospective/importPlanに接続し、statsから名前なし集計候補を生成。
+[CI](https://github.com/moyashimisosoup/time-estimate-checker/actions/runs/49030590401)
+Node試験成功、ブラウザ総合は確認時進行中。APP-040とは固有payloadのみ異なる
+共通envelope v0.1を実モデル評価できた。保存・認証・UI・外部接続は未検収。
+APP-040の固有schema追加後の[CI](https://github.com/moyashimisosoup/weather-wellness-checker/actions/runs/48989326240)も成功。
+
+共通化候補の優先度：
+1. 厳格JSON境界（重複key、escaped key、予約key、有限/安全整数、depth、size、unicode）。
+   [同一合成試験ベクトル](../evaluation/ai-bridge/lexical-vectors.synthetic.json) を正本として
+   Python参照モデルと各JS評価adapterの受入を揃える。指数表記の安全整数境界に
+   Python/JS差があったため参照モデルを修正。共通パーサー本体の配布はまだしない。
+2. RFC3339とIANA zone・DST、日時精度の境界。許容年・未来制約・観察時点か
+   開始終了かは各アプリ固有。APP-040はUTC表示候補、APP-038は元offset表示候補。
+   実利用UIでは元の壁時計時刻とzone/offsetを明示することを共通要件とする。
+3. envelope/routing、ready_for_review/needs_review、分析のallowlist投影。
+   ready_for_reviewは保存完了ではない。権限・本人確認はapp側。
+4. 永続確定・receipt・競合管理はSYNC/既存writerの契約と統合する。
+   APP-040のメモリ保存、APP-038の既存storeを一律に置換しない。
+5. payloadの意味検証と計算は各アプリの正本を維持する。
+
+両アプリの独立したJS実装とPython参照試験の挙動比較であり、共通runtimeの
+移植性、全JSON Schema準拠、同一hashの互換性、アプリ内確定の検収ではない。
+試験データのみを固定版で参照/配置し、未許諾のappコードを複製しない。

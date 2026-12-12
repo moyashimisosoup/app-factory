@@ -127,3 +127,14 @@ class ContractTests(unittest.TestCase):
         self.assertEqual(b.analysis_fixture(self.scope,auth,True,value,["sample_count"]),{"sample_count":12})
         with self.assertRaisesRegex(b.Rejected,"unknown_metric"):
             b.analysis_fixture(self.scope,auth,True,value,["hidden"])
+
+    def test_shared_lexical_vectors(self):
+        fixture=path.with_name("lexical-vectors.synthetic.json")
+        corpus=json.loads(fixture.read_text(encoding="utf-8"))
+        for case in corpus["cases"]:
+            with self.subTest(case=case["id"]):
+                if case["accept"]:
+                    b.parse(case["raw"].encode("utf-8"))
+                else:
+                    with self.assertRaises(b.Rejected):
+                        b.parse(case["raw"].encode("utf-8"))
