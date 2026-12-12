@@ -178,3 +178,22 @@ APP-040の固有schema追加後の[CI](https://github.com/moyashimisosoup/weathe
 両アプリの独立したJS実装とPython参照試験の挙動比較であり、共通runtimeの
 移植性、全JSON Schema準拠、同一hashの互換性、アプリ内確定の検収ではない。
 試験データのみを固定版で参照/配置し、未許諾のappコードを複製しない。
+
+## E3a 共通境界の独立実装候補
+
+2026-12-13 JST。E2bの3者の総合CIを確認：
+[Factory](https://github.com/moyashimisosoup/app-factory/actions/runs/49030785860)、
+[APP-040](https://github.com/moyashimisosoup/weather-wellness-checker/actions/runs/49030844775)、
+[APP-038](https://github.com/moyashimisosoup/time-estimate-checker/actions/runs/49030857204) 全成功。
+[独立ES module](../evaluation/ai-bridge/boundary.mjs) を新規作成。既存アプリコードを
+コピーせず、共通の合成31ベクトルと追加境界試験で評価する。JSON 64KiB/深さ16、
+復号後重複検出、予約key追加、null prototype、固定envelope、app/schemaの厳密照合、
+実在暦・明示offset・IANA timezone/DST・元の壁時計時刻を扱う。UTCを明示許容する
+変更候補、最小/最大年は信頼済みapp設定。数値はJS Number、任意精度保証なし。
+汎用JSON Schema validatorではない。実アプリで使用する際は固有validator/権限/保存を
+引き続き通す。共通境界の2app形状試験は合成のみで、実adapterがこのmoduleをimportした
+証拠ではない。Node CIを追加、ブラウザ/実モデルでの同一module importは次段階。
+ライセンスはFactoryの限定AF-Windows MITの対象外であり、第三者コード・依存追加なし。
+新たな許諾/再配布/Basic同期を行わない。所有者による権利範囲の確認後に固定版試験を
+承認されたアプリの隔離branchで実施する。既存独立adapterへ戻せることを条件とする。
+Experimental維持。

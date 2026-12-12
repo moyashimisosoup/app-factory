@@ -14,3 +14,23 @@ The analysis test models deny-before-projection and an allowlist; APP-040's actu
 displayAllowed boundary and APP-038's actual engine/export must be tested in their own repos.
 No real health/record data. No copying of app code or new license grant.
 See [design](../../docs/AI_BRIDGE_EXPERIMENTAL.md) and [adoption review](../../docs/AI_BRIDGE_ADOPTION_REVIEW.md).
+
+## E3a independent JavaScript boundary candidate
+
+`boundary.mjs` is a dependency-free ES module, version 0.1.0-experimental, independently
+authored in Factory from the agreed contracts and synthetic vectors. Run
+`node --test evaluation/ai-bridge/boundary.test.mjs` with Node 22.
+It provides parseCandidate, parseEnvelope and checkedInstant. It does not provide
+a general JSON Schema validator, auth, a storage transaction, a browser UI or a
+remote connection. It preserves null, original wall time and offset, rejects
+duplicates/unsafe keys, bounds input and depth, and checks explicit app/schema
+routing. Numeric parsing uses JS Number, not arbitrary precision decimal.
+UTC is explicitly accepted in addition to named zones; actual tzdata depends on runtime.
+The app owns additional reserved keys, time/year/ordering policy, domain validation,
+confirmation, display permissions and all durable writes. Object output has null
+prototype; callers must not execute or HTML-render input strings.
+The two real app evaluation adapters remain unchanged. Do not treat this
+as a production SDK, grant or shared-runtime adoption. No new license or package,
+no dependency installation for the candidate, no copying of app code. Review rights
+and pin exact source/fixtures before any cross-repo use; keep the existing
+app adapter as rollback. Browser and actual two-app import tests remain required.
