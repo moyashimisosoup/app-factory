@@ -42,6 +42,7 @@ japanese.Update=同梱版に更新
 japanese.Reinstall=再インストール（同一版・登録とリンクを再作成）
 japanese.Rollback=互換性のある旧版に戻す
 japanese.Recover=中断した更新を整理
+japanese.RestoreState=破損した版管理記録を復元
 japanese.Uninstall=アンインストール（データ・設定を保持）
 japanese.Instruction=アプリを保存して終了し、操作を選んでください。データ・設定は保持されます。
 japanese.Run=実行
@@ -58,6 +59,7 @@ english.Update=Update to bundled version
 english.Reinstall=Reinstall exact version and registration
 english.Rollback=Roll back to compatible retained version
 english.Recover=Recover interrupted update
+english.RestoreState=Restore damaged version state
 english.Uninstall=Uninstall (retain data and settings)
 english.Instruction=Save and close the application, then select an operation. Data and settings are retained.
 english.Run=Run
@@ -110,6 +112,7 @@ begin
     Choice.Add(CustomMessage('Reinstall'));
     Choice.Add(CustomMessage('Rollback'));
     Choice.Add(CustomMessage('Recover'));
+    Choice.Add(CustomMessage('RestoreState'));
     Choice.Add(CustomMessage('Uninstall'));
   end
   else Choice.Add(CustomMessage('BadRegistration'));
@@ -148,13 +151,14 @@ begin
   else if Choice.SelectedValueIndex=2 then Action := 'reinstall'
   else if Choice.SelectedValueIndex=3 then Action := 'rollback'
   else if Choice.SelectedValueIndex=4 then Action := 'recover'
-  else if Choice.SelectedValueIndex=5 then Action := 'uninstall'
+  else if Choice.SelectedValueIndex=5 then Action := 'restore-state'
+  else if Choice.SelectedValueIndex=6 then Action := 'uninstall'
   else Action := '';
   if EntryState=0 then begin
     if Action<>'install' then Exit;
   end else begin
     if (Action<>'repair') and (Action<>'update') and (Action<>'reinstall') and
-       (Action<>'rollback') and (Action<>'recover') and (Action<>'uninstall') then Exit;
+       (Action<>'rollback') and (Action<>'recover') and (Action<>'restore-state') and (Action<>'uninstall') then Exit;
   end;
   Tasks := ExpandConstant('{param:TASKS|}');
   Result := CustomMessage('BadTasks');

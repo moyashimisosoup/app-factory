@@ -22,6 +22,8 @@ import windows_dist as w
 
 MARKER=".af-managed-update-v1"
 STATE="active-state.json"
+STATE_MIRROR="state-recovery-v1.json"
+MIRROR_MARKER=".af-state-recovery-v1"
 LOCK="update.lock"
 MAX_RECEIPT=4*1024*1024
 
@@ -41,7 +43,7 @@ def identity(p):
     w.validate_profile(p)
     return {k:p[k] for k in ("app_id","installer_guid","exe","architecture","channel","data_schema","rollback_policy","signing_policy")}
 
-def initialize(root,p):
+def initialize(root,p,*,mirrored=False):
     root=path_root(root)
     ident=identity(p)
     w.need(p["rollback_policy"]=="compatible","Migration adapter required.")
@@ -50,7 +52,12 @@ def initialize(root,p):
     (root/"versions").mkdir()
     (root/"staging").mkdir()
     (root/LOCK).write_bytes(b"\0")
-    atomic_json(root/STATE,{"identity":ident,"active":None,"previous":None,"pending":None,"high_water":None})
+    initial={"identity":ident,"active":None,"previous":None,"pending":None,"high_water":None}
+    if mirrored:
+        w.need(p["update_adapter"]=="offline-fixture","Mirrored state is offline evaluation only.")
+        atomic_json(root/MIRROR_MARKER,ident)
+        atomic_json(root/STATE_MIRROR,initial)
+    atomic_json(root/STATE,initial)
     return root
 
 def validated_root(root,p):
@@ -97,9 +104,9 @@ def digest_file(path):
         for chunk in iter(lambda:stream.read(1024*1024),b""): h.update(chunk)
     return h.hexdigest()
 
-def state_read(root,p):
-    plain(root/STATE)
-    s=w.read_json(root/STATE)
+def read_state_file(path,p):
+    plain(path)
+    s=w.read_json(path)
     w.need(type(s) is dict and set(s)=={"identity","active","previous","pending","high_water"} and s["identity"]==identity(p),"Invalid managed state.")
     for key in ("active","previous","high_water"):
         if s[key] is not None: w.version(s[key])
@@ -113,6 +120,72 @@ def state_read(root,p):
         w.version(q["version"])
         w.need(q["version"] not in (s["active"],s["previous"]),"Pending version overlaps active state.")
     return s
+
+def mirror_enabled(root,p):
+    marker=root/MIRROR_MARKER
+    mirror=root/STATE_MIRROR
+    present=marker.exists() or marker.is_symlink()
+    companion=mirror.exists() or mirror.is_symlink()
+    w.need(present==companion,"Incomplete recovery record.")
+    if present:
+        plain(marker);plain(mirror)
+        w.need(w.read_json(marker)==identity(p),"State recovery identity mismatch.")
+    return present
+
+
+def state_read(root,p):
+    s=read_state_file(root/STATE,p)
+    if mirror_enabled(root,p):
+        w.need(read_state_file(root/STATE_MIRROR,p)==s,
+               "State copies disagree; explicit state recovery required.")
+    return s
+
+
+def state_write(root,p,s):
+    # Mirror is the latest recorded intent. A crash between the two atomic
+    # writes stops normal launch/update instead of silently lowering high-water.
+    state_read(root,p)
+    if mirror_enabled(root,p):
+        atomic_json(root/STATE_MIRROR,s)
+    atomic_json(root/STATE,s)
+
+
+def recover_state(root,p,*,confirm=False):
+    w.need(confirm is True and p["update_adapter"]=="offline-fixture",
+           "Explicit offline state recovery required.")
+    root=validated_root(root,p)
+    with locked(root):
+        w.need(mirror_enabled(root,p),"No recorded state mirror; refuse to guess.")
+        s=read_state_file(root/STATE_MIRROR,p)
+        target=root/STATE
+        # Never treat a link or unexpected object as a corrupt JSON file.
+        if target.exists() or target.is_symlink():
+            plain(target)
+        try:
+            prior=read_state_file(target,p)
+        except (FileNotFoundError,ValueError,UnicodeError):
+            prior=None
+        if prior is not None:
+            w.need(w.version(s["high_water"] or "0.0.0")>=w.version(prior["high_water"] or "0.0.0"),
+                   "Recovery would lower recorded high-water.")
+        # Verify recorded referenced payloads, not merely directory names.
+        # A valid pending record is preserved; cleanup remains a separate
+        # explicit action. No new version is trusted by this operation.
+        w.need(s["active"] is not None,"No accepted active version in mirror.")
+        verify_version(root,p,s["active"])
+        if s["previous"]: verify_version(root,p,s["previous"])
+        # Every retained version above the mirror high-water must be its
+        # exact pending transaction, otherwise history is inconsistent.
+        for child in (root/"versions").iterdir():
+            plain(child,True)
+            v=w.version(child.name)
+            if v>w.version(s["high_water"]):
+                w.need(s["pending"] is not None and child.name==s["pending"]["version"],
+                       "Version history exceeds recovery high-water.")
+        if prior!=s:
+            atomic_json(target,s)
+        return state_read(root,p)
+
 
 def check_tree(folder,receipt,p):
     plain(folder,True)
@@ -239,7 +312,7 @@ def apply(root,p,manifest_path,archive,*,trusted_manifest_sha256,confirm=False,h
                 w.need(not any(n.split("/")[0].casefold()=="receipt.json" for n in z.namelist()),"Reserved receipt path.")
                 stage_id=uuid.uuid4().hex
                 pending=dict(s,pending={"version":p["version"],"stage":stage_id})
-                atomic_json(root/STATE,pending)
+                state_write(root,p,pending)
                 folder=root/"staging"/stage_id
                 folder.mkdir()
                 files={}
@@ -263,7 +336,7 @@ def apply(root,p,manifest_path,archive,*,trusted_manifest_sha256,confirm=False,h
                 check_tree(folder,receipt,p)
                 w.need(state_read(root,p)==pending,"State changed during update.")
                 folder.rename(final)
-                atomic_json(root/STATE,dict(s,active=p["version"],previous=fallback,pending=None,high_water=p["version"]))
+                state_write(root,p,dict(s,active=p["version"],previous=fallback,pending=None,high_water=p["version"]))
         return state_read(root,p)
 
 def recover(root,p,*,confirm=False,recovery_upgrade=False):
@@ -287,7 +360,7 @@ def recover(root,p,*,confirm=False,recovery_upgrade=False):
             plain(final,True)
             final.rename(root/"staging"/("orphan-"+uuid.uuid4().hex))
         # Incomplete staging directories stay untouched for manual inspection.
-        atomic_json(root/STATE,dict(s,pending=None))
+        state_write(root,p,dict(s,pending=None))
         return state_read(root,p)
 
 def rollback(root,p,*,confirm=False):
@@ -297,7 +370,7 @@ def rollback(root,p,*,confirm=False):
         s=state_read(root,p)
         w.need(s["pending"] is None and s["active"] and s["previous"],"Rollback unavailable.")
         verify_version(root,p,s["active"]);verify_version(root,p,s["previous"])
-        atomic_json(root/STATE,dict(s,active=s["previous"],previous=s["active"]))
+        state_write(root,p,dict(s,active=s["previous"],previous=s["active"]))
         return state_read(root,p)
 
 @contextmanager

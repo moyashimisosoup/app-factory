@@ -128,6 +128,15 @@ if ((Hash $state) -ne $stateB) { throw 'Rejected maintenance changed state' }
 Run-Setup $bReceipt 'recover'
 Run-Setup $bReceipt 'rollback'
 Launch '0.1.0'
+$stateAfterRollback=Hash $state
+[IO.File]::WriteAllText($state,'corrupt pointer')
+Run-Setup $bReceipt 'restore-state'
+if ((Hash $state) -ne $stateAfterRollback) { throw 'State mirror did not restore exact rollback state' }
+Launch '0.1.0'
+Remove-Item -LiteralPath $state
+Run-Setup $bReceipt 'restore-state'
+if ((Hash $state) -ne $stateAfterRollback) { throw 'Missing pointer recovery mismatch' }
+Launch '0.1.0'
 $c=Build '0.3.0'
 $co=Join-Path $root 'C-setup'
 $argsC=$argsSetup.Clone()

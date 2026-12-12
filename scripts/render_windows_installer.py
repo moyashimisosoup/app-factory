@@ -49,6 +49,7 @@ def render(profile, output, *, build_root=None, allowlist=None, bootstrap_sha256
         m=core.manifest_from_trust(root/"initial/manifest.json",bootstrap_sha256)
         w.inspect_package(app,m,root/"initial"/(profile["app_id"]+"-update.zip"),"0.0.0")
         args='--profile "{app}\\app-dist.json" --managed-root "{localappdata}\\'+profile["app_id"]+'\\managed" bootstrap --manifest "{app}\\initial\\manifest.json" --archive "{app}\\initial\\'+profile["app_id"]+'-update.zip" --trusted-manifest-sha256 '+bootstrap_sha256+' --confirm'
+        if "af-runtime-receipt.json" in names: args+=" --state-recovery"
         fields["BOOTSTRAP_CODE"]="  if CurStep=ssPostInstall then begin\n    if not Exec(ExpandConstant('{app}\\af-update-worker.exe'), ExpandConstant('"+args+"'), ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, BootstrapExit) then RaiseException('Bootstrap could not start. Existing data retained.');\n    if BootstrapExit<>0 then RaiseException('Bootstrap failed. Existing data retained; inspect recovery status.');\n  end;"
     template=(Path(__file__).resolve().parents[1]/"templates/windows-distribution/fixture.iss.tpl").read_text(encoding="utf-8")
     for k,v in fields.items(): template=template.replace("@@"+k+"@@",v)

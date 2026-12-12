@@ -185,3 +185,55 @@ raise SystemExit(1)
         self.assertEqual(self.active(),b"0.2.0")
         with self.assertRaises(w.ValidationError):
             core.rollback(self.root,p,confirm=True)
+
+    def test_mirrored_state_explicit_repair_and_high_water(self):
+        self.root=core.initialize(self.base/"mirrored",self.p,mirrored=True)
+        self.apply("0.1.0");self.apply("0.2.0")
+        core.rollback(self.root,self.p,confirm=True)
+        state=core.state_read(self.root,self.p)
+        (self.root/core.STATE).write_bytes(b"corrupt json")
+        with self.assertRaises(ValueError): self.active()
+        with self.assertRaises(w.ValidationError): core.recover_state(self.root,self.p)
+        self.assertEqual(core.recover_state(self.root,self.p,confirm=True),state)
+        self.assertEqual(self.active(),b"0.1.0")
+        (self.root/core.STATE).unlink()
+        self.assertEqual(core.recover_state(self.root,self.p,confirm=True),state)
+        self.assertEqual(state["high_water"],"0.2.0")
+        with self.assertRaisesRegex(w.ValidationError,"high-water"): self.apply("0.1.5")
+
+    def test_mirror_crash_after_new_version_recorded(self):
+        self.root=core.initialize(self.base/"mirrored",self.p,mirrored=True)
+        self.apply("0.1.0")
+        original=core.atomic_json
+        def interrupted(path,obj):
+            if path.name==core.STATE and obj.get("active")=="0.2.0" and obj.get("pending") is None:
+                raise OSError("interrupted between mirror and primary")
+            original(path,obj)
+        with patch.object(core,"atomic_json",side_effect=interrupted),self.assertRaises(OSError):
+            self.apply("0.2.0")
+        with self.assertRaisesRegex(w.ValidationError,"disagree"): self.active()
+        state=core.recover_state(self.root,self.p,confirm=True)
+        self.assertEqual(state["high_water"],"0.2.0")
+        self.assertEqual(state["previous"],"0.1.0")
+        self.assertEqual(self.active(),b"0.2.0")
+
+    def test_stale_or_missing_mirror_refused(self):
+        self.root=core.initialize(self.base/"mirrored",self.p,mirrored=True)
+        self.apply("0.1.0")
+        old=(self.root/core.STATE_MIRROR).read_bytes()
+        self.apply("0.2.0")
+        (self.root/core.STATE_MIRROR).write_bytes(old)
+        with self.assertRaisesRegex(w.ValidationError,"lower"):
+            core.recover_state(self.root,self.p,confirm=True)
+        (self.root/core.STATE).unlink()
+        with self.assertRaisesRegex(w.ValidationError,"exceeds"):
+            core.recover_state(self.root,self.p,confirm=True)
+        self.assertFalse((self.root/core.STATE).exists())
+        (self.root/core.STATE_MIRROR).unlink()
+        with self.assertRaisesRegex(w.ValidationError,"Incomplete"):
+            core.recover_state(self.root,self.p,confirm=True)
+
+    def test_legacy_root_state_recovery_refused(self):
+        self.apply("0.1.0")
+        with self.assertRaisesRegex(w.ValidationError,"No recorded"):
+            core.recover_state(self.root,self.p,confirm=True)

@@ -24,7 +24,7 @@ def reset_dll_directory():
         if not ctypes.windll.kernel32.SetDllDirectoryW(None):
             raise OSError("Cannot reset frozen DLL directory.")
 
-def bootstrap(root,p,manifest,archive,digest,*,confirm=False):
+def bootstrap(root,p,manifest,archive,digest,*,confirm=False,mirrored=False):
     w.need(confirm is True,"Explicit bootstrap approval required.")
     root=Path(root).absolute()
     m=core.manifest_from_trust(manifest,digest)
@@ -35,7 +35,7 @@ def bootstrap(root,p,manifest,archive,digest,*,confirm=False):
         core.path_root(root.parent).mkdir()
     core.plain(root.parent,True)
     if not root.exists() and not root.is_symlink():
-        core.initialize(root,p)
+        core.initialize(root,p,mirrored=mirrored)
     root=core.validated_root(root,p)
     with core.locked(root):
         state=core.state_read(root,p)
@@ -78,8 +78,9 @@ def main(argv=None):
         a.add_argument("--archive",type=Path,required=True)
         a.add_argument("--trusted-manifest-sha256",required=True)
         a.add_argument("--confirm",action="store_true")
+        if name=="bootstrap": a.add_argument("--state-recovery",action="store_true")
     a=subs.add_parser("maintain")
-    a.add_argument("--operation", choices=("repair","update","rollback","recover","uninstall"), required=True)
+    a.add_argument("--operation", choices=("repair","update","rollback","recover","restore-state","uninstall"), required=True)
     a.add_argument("--install-root", type=Path, required=True)
     a.add_argument("--bundle-root", type=Path, required=True)
     a.add_argument("--runtime-sha256", required=True)
@@ -100,7 +101,7 @@ def main(argv=None):
             core.initialize(root,p)
             result={"status":"initialized"}
         elif args.command=="bootstrap":
-            result=bootstrap(root,p,args.manifest,args.archive,args.trusted_manifest_sha256,confirm=args.confirm)
+            result=bootstrap(root,p,args.manifest,args.archive,args.trusted_manifest_sha256,confirm=args.confirm,mirrored=args.state_recovery)
         elif args.command=="apply":
             result=core.apply(root,p,args.manifest,args.archive,
                               trusted_manifest_sha256=args.trusted_manifest_sha256,
@@ -117,6 +118,10 @@ def main(argv=None):
             # excludes other Setup instances; each phase shares the core lock.
             # A completed payload update with incomplete runtime restoration
             # can be retried using the exact same trusted package.
+            if args.operation=="restore-state":
+                result=core.recover_state(root,p,confirm=True)
+                print(json.dumps(result,ensure_ascii=True,sort_keys=True))
+                return 0
             if args.operation=="uninstall":
                 # No app/active-state launch is required. Do not reset a damaged
                 # managed state; the standard uninstaller preserves it.
