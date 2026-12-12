@@ -159,6 +159,22 @@ if ($IncludeMaintenanceSetup) {
     $mr=& "$PSScriptRoot\Sign-AFLocalExecutableCopy.ps1" -InputFile $rawMaintenance -ExpectedSha256 (Hash $rawMaintenance) -CertificateThumbprint $CertificateThumbprint -OutputFile $finalMaintenance -OwnReviewedArtifact -Confirm:$false
     if ($mr.Redistribute -or $mr.Scope -ne 'LocalEvaluationOnly' -or $mr.SignerThumbprint -ne $CertificateThumbprint -or (Hash $finalMaintenance) -ne $mr.OutputSha256) { throw 'Maintenance signing mismatch' }
     $record['maintenance_setup']=@{name=$maintenanceName;path=$finalMaintenance;size=(Get-Item -LiteralPath $finalMaintenance).Length;sha256=(Hash $finalMaintenance)}
+    $record['install_setup']=$record['setup']
+    $entryIss=Join-Path $out 'unified.iss'
+    & $python "$PSScriptRoot\render_windows_unified_setup.py" $localProfile $entryIss --child-root $finalSetup --install-sha256 $record.install_setup.sha256 --maintenance-sha256 $record.maintenance_setup.sha256
+    if ($LASTEXITCODE -ne 0) { throw 'Unified Setup render failed' }
+    $entryRaw=Join-Path $out 'unified-raw'
+    $entrySigned=Join-Path $out 'unified-signed'
+    New-Item -ItemType Directory -Path $entryRaw,$entrySigned | Out-Null
+    & $iscc "/DChildDir=$finalSetup" "/DOutputDirPath=$entryRaw" "/DSetupIconPath=$localIcon" $entryIss | Out-Host
+    if ($LASTEXITCODE -ne 0) { throw 'Unified Setup compile failed' }
+    if ((Hash $finalExe) -ne $record.install_setup.sha256 -or (Hash $finalMaintenance) -ne $record.maintenance_setup.sha256) { throw 'Embedded children changed' }
+    $entryExe=Join-Path $entryRaw $setupName
+    $entryFinal=Join-Path $entrySigned $setupName
+    $ur=& "$PSScriptRoot\Sign-AFLocalExecutableCopy.ps1" -InputFile $entryExe -ExpectedSha256 (Hash $entryExe) -CertificateThumbprint $CertificateThumbprint -OutputFile $entryFinal -OwnReviewedArtifact -Confirm:$false
+    if ($ur.Redistribute -or $ur.Scope -ne 'LocalEvaluationOnly' -or $ur.SignerThumbprint -ne $CertificateThumbprint -or (Hash $entryFinal) -ne $ur.OutputSha256) { throw 'Unified Setup signing mismatch' }
+    $record['setup']=@{name=$setupName;path=$entryFinal;size=(Get-Item -LiteralPath $entryFinal).Length;sha256=(Hash $entryFinal)}
+    $record['entry_mode']='unified-offline'
 }
 $recordPath=Join-Path $out 'offline-setup-receipt.json'
 Json $recordPath $record

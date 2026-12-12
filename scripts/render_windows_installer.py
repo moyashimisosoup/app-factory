@@ -52,6 +52,13 @@ def render(profile, output, *, build_root=None, allowlist=None, bootstrap_sha256
         fields["BOOTSTRAP_CODE"]="  if CurStep=ssPostInstall then begin\n    if not Exec(ExpandConstant('{app}\\af-update-worker.exe'), ExpandConstant('"+args+"'), ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, BootstrapExit) then RaiseException('Bootstrap could not start. Existing data retained.');\n    if BootstrapExit<>0 then RaiseException('Bootstrap failed. Existing data retained; inspect recovery status.');\n  end;"
     template=(Path(__file__).resolve().parents[1]/"templates/windows-distribution/fixture.iss.tpl").read_text(encoding="utf-8")
     for k,v in fields.items(): template=template.replace("@@"+k+"@@",v)
+    if "af-runtime-receipt.json" in names:
+        # The unified entry supports only the standard registered location.
+        template=template.replace("DisableDirPage=no","DisableDirPage=yes")
+        old="  if not InTree(P,ExpandConstant('{localappdata}\\Programs')) then Exit;"
+        new="  if P<>Canon(ExpandConstant('{localappdata}\\Programs\\"+profile["app_id"]+"')) then Exit;"
+        w.need(template.count(old)==1,"Default-path gate template changed; review required.")
+        template=template.replace(old,new,1)
     w.need("@@" not in template,"Unresolved placeholder.")
     with output.open("x",encoding="utf-8-sig") as out: out.write(template)
     return output

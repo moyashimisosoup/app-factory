@@ -52,10 +52,18 @@ New-Item -ItemType Directory -Path (Join-Path $appHome 'data') -Force | Out-Null
 $canary=Join-Path $appHome 'data\keep.txt'
 [IO.File]::WriteAllText($canary,'fictional data')
 $keep=Hash $canary
-function Run-Setup($rec=$r) {
-    $proc=Start-Process -FilePath $rec.setup.path -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/LANG=japanese','/TASKS=desktopicon') -PassThru
-    if (!$proc.WaitForExit(120000)) {$proc.Kill();throw 'Setup timed out'}
-    if ($proc.ExitCode -ne 0){throw "Setup failed: $($proc.ExitCode)"}
+function Run-Setup($rec=$r,[string]$mode='install',[bool]$expectSuccess=$true) {
+    if ($rec.entry_mode -ne 'unified-offline' -or (Hash $rec.setup.path) -ne $rec.setup.sha256 -or (Get-AuthenticodeSignature -LiteralPath $rec.setup.path).SignerCertificate.Thumbprint -ne $cert.Thumbprint) { throw 'Unified Setup receipt mismatch' }
+    $arguments=@('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/LANG=japanese','/TASKS=desktopicon')
+    if ($mode) { $arguments+=('/AFOPERATION='+$mode) }
+    # The entry must be self-contained; run a copy without adjacent children.
+    $isolated=Join-Path $root 'isolated-entry'
+    New-Item -ItemType Directory -Path $isolated -Force | Out-Null
+    $exe=Join-Path $isolated 'Only-Setup.exe'
+    [IO.File]::Copy($rec.setup.path,$exe,$true)
+    $proc=Start-Process -FilePath $exe -ArgumentList $arguments -PassThru
+    if (!$proc.WaitForExit(180000)) {$proc.Kill();throw 'Unified Setup timed out'}
+    if (($proc.ExitCode -eq 0) -ne $expectSuccess) { throw "Unexpected unified Setup exit: $($proc.ExitCode) for $mode" }
 }
 function Run-Maintenance($rec,[string]$mode,[bool]$expectSuccess=$true) {
     if (!$rec.maintenance_setup -or (Hash $rec.maintenance_setup.path) -ne $rec.maintenance_setup.sha256 -or (Get-AuthenticodeSignature -LiteralPath $rec.maintenance_setup.path).SignerCertificate.Thumbprint -ne $cert.Thumbprint) { throw 'Maintenance receipt mismatch' }
@@ -73,6 +81,8 @@ function Launch([string]$ver){
     if ((Hash $file) -ne (Hash $expected) -or (Get-AuthenticodeSignature -LiteralPath $file).SignerCertificate.Thumbprint -ne $cert.Thumbprint -or (Hash $canary) -ne $keep){throw 'Signed app or data mismatch'}
 }
 Run-Maintenance $r 'repair' $false
+Run-Setup $r '' $false
+Run-Setup $r 'repair' $false
 Run-Setup
 Launch '0.1.0'
 foreach($path in @($desktop,$menu,$key,$arp,(Join-Path $install 'AF-WINDOWS-MIT.txt'),(Join-Path $install 'dependency-notice.txt'))){if(!(Test-Path -LiteralPath $path)){throw 'Registration or notice missing'}}
@@ -88,16 +98,18 @@ $stateA=Hash $state
 [IO.File]::WriteAllText($worker,'damaged worker')
 $damagedWorker=Hash $worker
 $damagedApp=Hash $active
-Run-Maintenance $r '' $false
+Run-Setup $r '' $false
 if ((Hash $active) -ne $damagedApp -or (Hash $state) -ne $stateA) { throw 'Unselected maintenance wrote changes' }
-Run-Maintenance $r 'repair'
+Run-Setup $r 'repair'
 if ((Hash $active) -ne (Hash (Join-Path $out ('app-payload\signed\'+$p.exe))) -or (Hash $state) -ne $stateA -or (Hash $worker) -eq $damagedWorker) { throw 'Independent repair mismatch' }
 Launch '0.1.0'
 [IO.File]::WriteAllText((Join-Path $install 'AFLauncher.exe'),'damaged launcher')
-Run-Maintenance $r 'repair'
+Run-Setup $r 'repair'
 Launch '0.1.0'
-Run-Setup
+Remove-Item -LiteralPath $menu,$desktop
+Run-Setup $r 'reinstall'
 Launch '0.1.0'
+if (!(Test-Path -LiteralPath $menu) -or !(Test-Path -LiteralPath $desktop)) { throw 'Reinstall did not restore shortcuts' }
 $b=Build '0.2.0'
 $bo=Join-Path $root 'B-setup'
 $argsB=$argsSetup.Clone()
@@ -106,15 +118,15 @@ $bRecord=& "$PSScriptRoot\Build-AFWindowsOfflineSetup.ps1" @b @argsB -Confirm:$f
 $bReceipt=Get-Content -LiteralPath $bRecord -Raw | ConvertFrom-Json
 [IO.File]::WriteAllText($worker,'damaged worker again')
 $damagedWorker=Hash $worker
-Run-Maintenance $bReceipt 'update'
+Run-Setup $bReceipt 'update'
 $stateB=Hash $state
 if ((Hash $worker) -eq $damagedWorker -or (Hash $canary) -ne $keep) { throw 'Independent update failed to restore runtime or preserve data' }
 Launch '0.2.0'
-Run-Maintenance $r 'repair' $false
-Run-Maintenance $bReceipt 'update'
+Run-Setup $r 'repair' $false
+Run-Setup $bReceipt 'update'
 if ((Hash $state) -ne $stateB) { throw 'Rejected maintenance changed state' }
-Run-Maintenance $bReceipt 'recover'
-Run-Maintenance $bReceipt 'rollback'
+Run-Setup $bReceipt 'recover'
+Run-Setup $bReceipt 'rollback'
 Launch '0.1.0'
 $c=Build '0.3.0'
 $co=Join-Path $root 'C-setup'
@@ -124,11 +136,11 @@ $cRecord=& "$PSScriptRoot\Build-AFWindowsOfflineSetup.ps1" @c @argsC -Confirm:$f
 $cReceipt=Get-Content -LiteralPath $cRecord -Raw | ConvertFrom-Json
 [IO.File]::WriteAllText($active,'damaged old payload')
 [IO.File]::WriteAllText($worker,'damaged worker before C')
-Run-Maintenance $cReceipt 'update'
+Run-Setup $cReceipt 'update'
 Launch '0.3.0'
 $sc=Get-Content -LiteralPath $state -Raw | ConvertFrom-Json
 if ($sc.previous -ne '0.2.0' -or $sc.high_water -ne '0.3.0' -or [IO.File]::ReadAllText($active) -ne 'damaged old payload') { throw 'Damaged upgrade did not preserve healthy fallback and old files' }
-Run-Maintenance $cReceipt 'rollback'
+Run-Setup $cReceipt 'rollback'
 Launch '0.2.0'
 $ownedUninstall=Get-ItemProperty -LiteralPath $key
 $unins=Get-Item -LiteralPath $ownedUninstall.AFUninstallPath
@@ -137,12 +149,12 @@ $logOriginal=[IO.File]::ReadAllBytes($log)
 $extra=Join-Path $install 'unrelated.txt'
 [IO.File]::WriteAllText($extra,'unrelated canary')
 [IO.File]::WriteAllText($log,'damaged uninstall log')
-Run-Maintenance $cReceipt 'uninstall' $false
+Run-Setup $cReceipt 'uninstall' $false
 if (!(Test-Path -LiteralPath $key) -or !(Test-Path -LiteralPath $extra) -or (Hash $canary) -ne $keep) { throw 'Rejected uninstall changed data' }
 [IO.File]::WriteAllBytes($log,$logOriginal)
 [IO.File]::WriteAllText((Join-Path $install 'AFLauncher.exe'),'broken before uninstall')
 [IO.File]::WriteAllText($worker,'broken before uninstall')
-Run-Maintenance $cReceipt 'uninstall'
+Run-Setup $cReceipt 'uninstall'
 
 for($j=0;$j -lt 60 -and ((Test-Path -LiteralPath (Join-Path $install 'AFLauncher.exe')) -or (Test-Path -LiteralPath $key) -or (Test-Path -LiteralPath $arp) -or (Test-Path -LiteralPath $desktop) -or (Test-Path -LiteralPath $menu));$j++){Start-Sleep -Seconds 1}
 foreach($path in @((Join-Path $install 'AFLauncher.exe'),$key,$arp,$desktop,$menu)){if(Test-Path -LiteralPath $path){throw 'Owned registration remains'}}
