@@ -19,6 +19,8 @@ class InstallerTests(unittest.TestCase):
                       self.p["installer_guid"],self.p["exe"],"HKCU","PrepareToInstall"):
             self.assertIn(value,txt)
         self.assertNotIn("@@",txt)
+        self.assertNotIn("AFUninstallPath",txt)
+        self.assertIn("  end;\n\nend;\nprocedure InitializeUninstallProgressForm;",txt)
     def test_no_overwrite(self):
         self.out.write_bytes(b"unrelated")
         with self.assertRaises(FileExistsError): r.render(self.p,self.out)
