@@ -54,3 +54,8 @@
 保存の回帰試験は仮想storeだけで完了とせず、実ブラウザのtransaction/複数タブ、
 実アプリの固有モデルとUIを合成データで確認する。CI成功・実PC検収・正式接続を
 別の証拠として記録する。二件目の評価完了前に共通ライブラリを標準化しない。
+
+## 担当回答とE1a進捗（2026-12-13 JST）
+- APP-040: [PR #8](https://github.com/moyashimisosoup/weather-wellness-checker/pull/8) で実モデル合成評価、通常UI未接続。入力案のS01〜S05および非気象readiness投影の一部を検証、保存系W01〜W07、実共有UI、実認証、正式JSON Schema validatorは未検収。
+- APP-038: [PR #50の評価](https://github.com/moyashimisosoup/time-estimate-checker/blob/4aebc46ead558713abcd510658f7d9ba37f66089/docs/AI_BRIDGE_EVALUATION.md) は採用候補・設計のみ。初期単件/複数件案の調整、既存retrospectiveと集計出力の合成評価を担当と照合。T01合格とはしない。
+- 共有入口 [Issue #64](https://github.com/moyashimisosoup/app-factory/issues/64)。詳細証拠は各PRと共通設計へ。

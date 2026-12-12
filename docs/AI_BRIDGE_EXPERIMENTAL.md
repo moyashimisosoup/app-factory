@@ -143,3 +143,11 @@ Stableは実ユーザー検収・セキュリティ・運用・権利・復旧�
 ## E0 合成契約試験候補
 
 [evaluation/ai-bridge](../evaluation/ai-bridge/README.md) に依存追加なしのPython参照fixtureを置く。厳格パース、固定envelope、固有validator差替、UI確認・取消・期限・scope・revision・再送・失敗・分析投影の期待挙動を検証。実アプリ用SDKではなく、AUTH/SYNCの再実装・実DB原子性・二件目実アプリの移植性を主張しない。APP-040の現行makeRecordは程度1/2/3またはnull、定時/随時、背景のあり/なし/不明を使用。現行保存は一時メモリであり永続確定を提供できない。先行アプリではまず入力案と表示解禁境界の合成試験を行い、永続storeの採用検証後に保存を開放する。前回の一般的な5段階例は現行モデルに適合しない。
+
+## 2026-12-13 JST: E1a先行評価と第二候補の還元
+
+共通提案の共有入口は既存 [Issue #64](https://github.com/moyashimisosoup/app-factory/issues/64)、設計・契約の変更PRは #63。重複Issueは作らない。
+- 共通合成契約11試験を含む [全CI 48982299722](https://github.com/moyashimisosoup/app-factory/actions/runs/48982299722) 成功（HEAD 30e78bf5）。
+- APP-040 [PR #8](https://github.com/moyashimisosoup/weather-wellness-checker/pull/8) の HEAD 13fc173f4bd9dbfc10957cc3ddd88a529ff5fae5 で、既存makeRecordとprepareScheduledを直接使用する隔離adapter・8試験を追加、[Node/ブラウザCI](https://github.com/moyashimisosoup/weather-wellness-checker/actions/runs/48989142495) 成功。後続HEAD 59e1f81275c48862714c6766aad499c9e0bf2d07 で固有draft schemaと合成JSON例を追加、[CI](https://github.com/moyashimisosoup/weather-wellness-checker/actions/runs/48989326240) 検証中。通常UI・保存・公開は未変更。APP-040の実モデルは使用したが、保存commit/実利用UI/外部接続は未実装。気象分析を出さず既存定時件数・日数のみ。汎用JSON Schema validatorの検収は未完。
+- APP-038 [担当評価PR #50](https://github.com/moyashimisosoup/time-estimate-checker/pull/50)、固定HEAD 4aebc46ead558713abcd510658f7d9ba37f66089 は採用候補。事後記録案・任意の事前入力候補・期間指定の集計出力を優先し、自動タイマー操作/削除/外部接続を保留または対象外。既存分析/retrospective/SYNC/CASを再利用する。担当の複数件draft案と共通envelope単件案は未調整。初期は単件の共通envelope＋固有payloadを比較し、複数件・prospectiveは別契約・レビュー。担当PRの内容を無断変更しない。
+- 移植性の判定は二件目で実コードを検証してから。契約の重複検出、厳格パース境界、日時精度とIANA zone、previewの表現、管理フィールド拒否、分析投影の共通化候補を比較する。現段階はExperimentalのまま。新規repo、共通SDKの配布、権利付与、実データ転送・サービス契約なし。
