@@ -34,7 +34,9 @@ test("UTF-8 byte cap, payload count, malformed escapes and key depth",()=>{
  assert.throws(()=>parseCandidate('"'+ "猫".repeat(22000)+'"'),BoundaryError);
  assert.throws(()=>parseCandidate('{"\\ud800":1}'),BoundaryError);
  assert.throws(()=>parseCandidate('{"a":"\\u000"}'),BoundaryError);
- assert.throws(()=>parseCandidate("[".repeat(17)+"]".repeat(17)),BoundaryError);
+ // Root depth is zero; an empty container at depth 16 is valid.
+ assert.doesNotThrow(()=>parseCandidate("[".repeat(17)+"]".repeat(17)));
+ assert.throws(()=>parseCandidate("[".repeat(18)+"]".repeat(18)),BoundaryError);
  assert.throws(()=>parseEnvelope(raw(Object.fromEntries(Array.from({length:65},(_,i)=>["k"+i,i]))),expected),BoundaryError);
 });
 test("minute/second precision, UTC instant and west-positive offset",()=>{
