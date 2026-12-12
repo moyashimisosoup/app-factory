@@ -50,9 +50,9 @@
 - 新規Windowsアプリは [標準配布ビルド入口](docs/WINDOWS_NEW_APP_BUILD.md) を初期設計・ロードマップに含める。本体/Setup一括署名は評価経路から開始し、正式provider・実機・権利ゲートを別途満たす。Web/PWAには要求しない。
 
 ## 共通技術資産の選択・還元
-新規・既存アプリの共通機能は [資産カタログ](docs/TECH_ASSETS.md) を先に照合する。各正本を維持、固定版と権利・用途・成熟段階・検証証拠で採用を判断。Experimentalは正式推奨しない。既存部品の改良を優先し、不要な新Repo/重複実装/台帳更新を避ける。CloudflareはAPP-038評価完走までExperimental、Sync/Authは独立候補。実環境・権限・有料契約は別承認。
+新規・既存アプリの共通機能は [資産カタログ](docs/TECH_ASSETS.md) を先に照合する。各正本を維持、固定版と権利・用途・成熟段階・検証証拠で採用を判断。Experimentalは正式推奨しない。既存部品の改良を優先し、不要な新Repo/重複実装/台帳更新を避ける。Cloudflareは明示選択のPreview（Coreと模擬評価のみ）、Sync/Authは独立候補。実環境・権限・有料契約は別承認。
 
 - Windows配布は [独立した復旧経路](docs/WINDOWS_INDEPENDENT_RECOVERY.md) を必須とする。本体の自動更新・起動が不能でも外部Setupから更新・修復・再導入・データ保護付きアンインストールが可能であることを個別アプリで検収する。OS登録とオフライン復旧手段を含め、初回導入専用Setupだけを配布完成としない。
 
 ## Cloudflare Kit（選択式・評価）
-- 静的WebはGitHub Pages標準を維持。Cloudflare KitはExperimental隔離評価候補。APP-038のruntime/lock評価完走後に正式な推奨・採用判断を行う。既存アプリへ選択を強制しない。Museは読み取り監査、GitHub Actionsが実行主体。無料評価のbuild/dry-runだけを先行し、実staging/本番・リソース作成/削除・権限拡大・課金・既存Wrangler移行は別承認。Factory作成専用PATは変更しない。Basicへの複製は別の権利確認・固定commit同期。
+- 静的WebはGitHub Pages標準を維持。Cloudflare Kitは所有者管理下で明示選択するPreview評価資産。APP-038 runtime/固定lockとKit CI成功を根拠とする。実アプリのstaging導入はPilotの別検収。Auth/Sync/Storage/Schedulerは参照・契約のみ。既存アプリへ選択を強制しない。Museは読み取り監査、GitHub Actionsが実行主体。無料評価のbuild/dry-runだけを先行し、実staging/本番・リソース作成/削除・権限拡大・課金・既存Wrangler移行は別承認。Factory作成専用PATは変更しない。Basicへの複製は別の権利確認・固定commit同期。

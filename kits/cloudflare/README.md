@@ -1,11 +1,11 @@
-# Cloudflare Kit 0.1 — Experimental / 隔離評価候補
+# Cloudflare Kit 0.1 — Preview / 明示選択の隔離評価
 
-候補置き場は app-factory/kits/cloudflare。正式推奨テンプレートではない。APP-038 PR #27 と Muse の証跡を優先し、Preview昇格までは新規アプリの標準選択肢へ追加しない。Windows Kit・web-minimalを置換しない。Basicは初期案内で参照し、権利レビューと固定commitによる同期が承認されるまではコピーしない。静的WebはPages標準。認証・同期・API・DB・定期処理の明確な必要がある時のみ追加。新規repo、Cloudflare資源、APP-IDを勝手に作らない。
+正本は app-factory/kits/cloudflare。所有者管理下で明示選択するPreview評価用テンプレートであり、正式配布・自動導入・実環境検収済みではない。最新の採用判定は末尾の2026-12-12記録を参照。Windows Kit・web-minimalを置換しない。Basicは初期案内で参照し、権利レビューと固定commitによる同期が承認されるまではコピーしない。静的WebはPages標準。認証・同期・API・DB・定期処理の明確な必要がある時のみ追加。新規repo、Cloudflare資源、APP-IDを勝手に作らない。
 
 ## モジュール
 | モジュール | v0.1実装 | 選択基準 |
 |---|---|---|
-| Core | cf 1.0.0 / Wrangler bundler 4.163.0 / Node 24.22.3候補、読み取りhealth、設定renderer・両mode dry-run | APIが必要 |
+| Core | cf 1.0.0 / Wrangler 4.173.1 / Node 24.22.3 固定、読み取りhealth、設定renderer・両mode dry-run | APIが必要 |
 | Auth | Cloudflareから独立する共通認証部品の参照候補。APP-038で評価中、ここでは実装しない | 個人データ/認証 |
 | Database | D1の架空binding、初期SQL、SQLite migration/CAS/backup mock | 永続データ |
 | Sync | 独立Sync Kitの参照候補。APP-038の既存protocol/IndexedDB/CAS/再送/競合実装を評価後抽出。ここでは実装しない | 端末間同期 |
@@ -18,10 +18,16 @@ python kits/cloudflare/scripts/render.py kits/cloudflare/profile.example.json NE
 cd NEW_DIRECTORY
 npm test
 python tests/database_test.py
-# CLIの再評価はAPP-038のレビュー済みlockとruntime結果を待つ
+npm ci --ignore-scripts --no-audit --no-fund
+npm audit
+npm ci --no-audit --no-fund
+./node_modules/.bin/cf build --mode staging
+./node_modules/.bin/cf deploy --prebuilt --dry-run --no-provision
+./node_modules/.bin/cf build --mode production
+./node_modules/.bin/cf deploy --prebuilt --dry-run --no-provision
 ```
 
-APP-000は架空fixture専用、実台帳に登録しない。出力先新規のみ。評価configは実account ID・remote_deploy=true・有料planを拒否。staging/productionのWorker名、架空D1 IDを別にする。Workers.dev・preview URL・Cron・外部ルートは未有効化。Core単独も生成可。Auth/Syncを選択しても参照文書だけが生成される。依存の直接版はAPP-038と同一候補。初回CI 48746829430 のCLI/build/dry-run成功は歴史的証拠として保存。lock未固定・APP-038 runtime失敗が残るので、今後の通常CIは既存の模擬試験だけとし、同じCLI評価を反復しない。APP-038のlockの依存/ライセンス/インストールスクリプトをレビューし、候補の互換性日付2026-11-23とNode 24.22.3で再現性を確認してからPreviewを検討。cfの自動更新・--temporary-accountは禁止。
+APP-000は架空fixture専用、実台帳に登録しない。出力先新規のみ。評価configは実account ID・remote_deploy=true・有料planを拒否。staging/productionのWorker名、架空D1 IDを別にする。Workers.dev・preview URL・Cron・外部ルートは未有効化。Core単独も生成可。Auth/Syncを選択しても参照文書だけが生成される。固定lockはAPP-038の監査済み依存142項目と一致（root metadataのみKit用に変更）。互換性日付2026-11-23、Node 24.22.3で再現済み。認証情報を持たない隔離環境でのみコマンドを実行。audit失敗時は停止。Core-onlyの場合はDatabaseテストを省略。初回CI 48746829430以降の歴史的証拠は下に保持。cfの自動更新・--temporary-accountは禁止。
 
 ## 権限・実デプロイ（今回未実施）
 MuseはMetadata Read-Onlyを原則。Content Read-Onlyは個別承認時だけ。cf cli search / help / schema / dry-runを先に使い、GETの結果は秘密・ID・ログ中の個人情報を除いて返す。実際の変更は行わない。既存OAuth権限を勝手に広げない。
@@ -44,7 +50,7 @@ Workers Free 100,000 requests/day、10ms CPU/invocation（公式2026-12-11照合
 
 公式資料: https://developers.cloudflare.com/cf/ 、https://developers.cloudflare.com/cf/agents/ 、https://developers.cloudflare.com/cf/ci/ 、https://developers.cloudflare.com/cf/projects/ 、https://developers.cloudflare.com/cf/wrangler/migrate/ 、https://developers.cloudflare.com/workers/authorization/ 、https://developers.cloudflare.com/workers/platform/pricing/ 、https://developers.cloudflare.com/workers/platform/spend-management/ 、https://developers.cloudflare.com/d1/reference/time-travel/ 、https://developers.cloudflare.com/d1/reference/migrations/ 。
 
-## 評価の引継ぎ（2026-12-11）
+## 評価の引継ぎ（2026-12-11・歴史記録）
 - [APP-038 PR #27](https://github.com/moyashimisosoup/time-estimate-checker/pull/27) HEAD `a2e02336502e77fa200066b0190d6c5740662ad9` はDraft。CI [48717427769](https://github.com/moyashimisosoup/time-estimate-checker/actions/runs/48717427769) は導入/build/dry-runとlocal Worker起動まで成功、`/__evaluation` HTTP 500 `invalid public key` で失敗。lock候補artifactあり、未コミット。既存APP-038の同期protocol、JWT、実DB評価を二重実装しない。APP-038担当セッションが修正・評価を続ける。
 - Museの読取専用実アカウント監査、CLI検索/schema/dry-runの成功は本人からの報告として記録。APP-007の対応付けは監査事例でruntime実証に数えない。実account/DB ID・ログは非公開管理先に保持。
 - [Factory初回評価CI 48746829430](https://github.com/moyashimisosoup/app-factory/actions/runs/48746829430) は架空両mode build/dry-run成功。追補前の試験は消さないが、APP-038のJWT/プロトコル成功やlock再現性の代替ではない。今回のPRをExperimental Draftとして保持し、正式採用・Basic同期・staging適用を保留。
@@ -73,3 +79,12 @@ APP-038 PR #27 commit 7204b136ee718b8a77685e89164f528e0216c738 に実バイト�
 
 ## Security update candidate (2026-12-12)
 Muse's follow-up and APP-038 run 48943630320 agree: Wrangler 4.173.1, cf 1.0.0, Node 24.22.3, miniflare 5.20261208.1, workerd 1.20261208.1 and ws 8.23.1; dependency entries 142, npm audit 0 at test time, actual runtime 12 checks. Candidate fixed at APP-038 commit b239ccf3b29c1b96967e52e07246824c1eb7d3b1, lock SHA256 c06fa7a529d2c9d8b2212ae44782a185b96584d726045c1738412860b4f1f05b. Kit lock derived from that exact source by changing only root project name/version metadata, no dependency re-resolution; all 142 dependency objects preserved. Core emits lock, CI checks byte equality, npm ci --ignore-scripts, audit, normal npm ci and both mode build/prebuilt dry-run --no-provision for default and Core-only. Compatibility date unchanged. No node_modules distributed. Actual fixed APP-038 CI and Kit CI, source rights and adoption judgment remain required. Experimental draft; no live deployment workflow.
+
+## 現行採用判定（2026-12-12）
+**Preview — 所有者管理下の明示選択・認証情報なし評価に限る。** 上記のExperimental/HOLDは当時の履歴。採用判定はこの節を優先する。APP-038 #27固定commit `b239ccf3b29c1b96967e52e07246824c1eb7d3b1` は [CI 48943819580](https://github.com/moyashimisosoup/time-estimate-checker/actions/runs/48943819580) 成功（audit全重大度0、Node16項目、workerd12項目、M1/PostgreSQL/Supabase回帰成功）。Kit検証commit `c6f4fbf38159031b5f475c78b94868588311f200` は [専用CI 48943928917](https://github.com/moyashimisosoup/app-factory/actions/runs/48943928917) と [全体CI 48943928897](https://github.com/moyashimisosoup/app-factory/actions/runs/48943928897) 全成功。Core/既定構成×staging/productionの4 dry-run、64選択組合せ、SQLite/Monitor模擬。Kit lock blob `390f692cde932896c9ea561a8374b0870cde3f16` とAPP-038 lock blob `e6bb97ba2077575ff5ae75f6602c8b553edaa8d5` の非root依存142オブジェクトを直接照合し一致。旧lockは履歴のみ。初回の候補検査で@types/wsをwsと誤計数した失敗は修正済み、同一候補hashを再確認。将来のaudit結果は保証しない。
+
+### 権利と利用範囲
+Museの依存メタデータ/標準install script監査、CIでのregistry/integrity/license照合・npm ci --ignore-scripts・Linux lifecycle manifest確認・audit・通常npm ci成功を採用証跡とする。cf/Wrangler/依存物の各ライセンスはそのまま適用。LGPL関連14件を含む依存バイナリ/node_modulesは同梱しない。生成物の外部再配布時は実bundle/NOTICE等を別検収。Kitの固定commit内の自作テンプレート17項目をGit blob一致と出所表示文字列で確認、第三者転載を示す記載なし（法的な出所保証ではない）。Factory全体・Cloudflare Kitへの追加MIT付与は行わない。今回の承認範囲は既存正本での所有者管理下評価と生成試験のみ。Basicや第三者へのソース再配布・新たな許諾・別Repoへの組込みは個別の権利確認と承認が必要。Auth/Sync/Storage/Schedulerは未実装の参照/契約であり成熟度を昇格しない。
+
+### Pilotへの境界
+実Worker/D1/認証provider・ログ/usage接続・Environment保護・個別Workerのaccount-owned tokenでの実cf互換性は未検収。実デプロイworkflowは存在しない。無料plan維持/R2未有効化/課金機能禁止/広域権限fallback禁止。新規APP-ID、実資源、権限変更、課金、本番、既存Wrangler一斉移行なし。APP-038 #27は現行アプリmainに反映せず隔離評価の証拠として保持し、APP-038担当のSupabase作業と競合させない。Pilotには対象と承認を明示してから個別PRを作る。
