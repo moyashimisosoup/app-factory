@@ -34,6 +34,8 @@ jobs:
           node-version: '22'
       - name: Verify isolated AI Bridge JavaScript boundary
         run: node --test evaluation/ai-bridge/boundary.test.mjs
+      - name: Verify AI Bridge ES module in real Chrome (synthetic loopback)
+        run: python3 scripts/verify_ai_bridge_browser.py
       - name: Render test starter without changing any repository
         run: |
           python3 scripts/render_starter.py --repo-name sample-test-web --app-name "教材テスト" --description "静的Web雛形" --visibility private --out-dir "$RUNNER_TEMP/app-factory-starter"

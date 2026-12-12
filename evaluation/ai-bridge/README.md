@@ -34,3 +34,8 @@ as a production SDK, grant or shared-runtime adoption. No new license or package
 no dependency installation for the candidate, no copying of app code. Review rights
 and pin exact source/fixtures before any cross-repo use; keep the existing
 app adapter as rollback. Browser and actual two-app import tests remain required.
+
+Browser smoke: `python3 scripts/verify_ai_bridge_browser.py` with installed Chrome.
+Uses a temporary profile and loopback HTTP allowlist serving only synthetic fixtures;
+no external AI, external endpoints, app storage or real data. Browser imports the exact
+same module and checks all 31 vectors plus routing and DST. This is not actual app UI testing.
