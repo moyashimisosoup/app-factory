@@ -139,3 +139,7 @@ Stableは実ユーザー検収・セキュリティ・運用・権利・復旧�
 実データ転送、外部サービス契約、一般公開は別承認。
 
 [採用評価票と受入ケース](AI_BRIDGE_ADOPTION_REVIEW.md)。
+
+## E0 合成契約試験候補
+
+[evaluation/ai-bridge](../evaluation/ai-bridge/README.md) に依存追加なしのPython参照fixtureを置く。厳格パース、固定envelope、固有validator差替、UI確認・取消・期限・scope・revision・再送・失敗・分析投影の期待挙動を検証。実アプリ用SDKではなく、AUTH/SYNCの再実装・実DB原子性・二件目実アプリの移植性を主張しない。APP-040の現行makeRecordは程度1/2/3またはnull、定時/随時、背景のあり/なし/不明を使用。現行保存は一時メモリであり永続確定を提供できない。先行アプリではまず入力案と表示解禁境界の合成試験を行い、永続storeの採用検証後に保存を開放する。前回の一般的な5段階例は現行モデルに適合しない。
