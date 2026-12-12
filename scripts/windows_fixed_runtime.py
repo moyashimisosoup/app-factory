@@ -102,3 +102,47 @@ def restore(install, source, p, digest):
     # halfway. This is not a whole-directory or power-loss transaction.
     core.atomic_json(install / RECEIPT, desired)
     return count
+
+
+def verified_uninstaller(install, p):
+    """Verify the Inno executable and deletion log captured by the trusted
+    initial/reinstall Setup. Never execute arbitrary registry command strings.
+    A local receipt does not protect against a hostile same-user process.
+    """
+    import winreg
+    install = core.path_root(install)
+    core.plain(install, True)
+    read_receipt(install / RECEIPT, p)
+    def string(key, name):
+        value, kind = winreg.QueryValueEx(key, name)
+        w.need(kind == winreg.REG_SZ and isinstance(value,str), "Invalid uninstall receipt.")
+        return value
+    with winreg.OpenKey(winreg.HKEY_CURRENT_USER,
+                         "Software\\AppFactoryApps\\" + p["app_id"]) as key:
+        exe = Path(string(key,"AFUninstallPath")).absolute()
+        expected = {".exe": string(key,"AFUninstallExeSha256"),
+                    ".dat": string(key,"AFUninstallDataSha256"),
+                    ".msg": string(key,"AFUninstallMsgSha256")}
+    w.need(exe.parent == install and re.fullmatch(r"unins[0-9]{3}\.exe",exe.name,re.IGNORECASE),
+           "Unexpected uninstaller path.")
+    with winreg.OpenKey(winreg.HKEY_CURRENT_USER,
+                         "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\{" +
+                         p["installer_guid"] + "}_is1",0,winreg.KEY_READ | winreg.KEY_WOW64_64KEY) as key:
+        command=string(key,"UninstallString")
+        w.need(command in (str(exe), '"'+str(exe)+'"'), "Registered uninstall command mismatch.")
+    # Refuse links even in unrelated descendants; the original deletion log
+    # is trusted only for the real, nonredirected install directory.
+    def fail(error):
+        raise error
+    for current,dirs,names in os.walk(install,followlinks=False,onerror=fail):
+        current=Path(current);core.plain(current,True)
+        for name in dirs: core.plain(current/name,True)
+        for name in names: core.plain(current/name)
+    for suffix,digest in expected.items():
+        path=exe.with_suffix(suffix)
+        if suffix==".msg" and digest=="":
+            w.need(not path.exists() and not path.is_symlink(),"Unexpected uninstall message file.")
+        else:
+            w.need(re.fullmatch("[0-9a-f]{64}",digest) and core.digest_file(path)==digest,
+                   "Uninstaller or deletion log changed.")
+    return exe

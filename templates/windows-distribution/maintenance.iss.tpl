@@ -41,6 +41,8 @@ japanese.Repair=同一版を修復（元の配布物が必要）
 japanese.Update=同梱版へ更新（所有記録が必要）
 japanese.Rollback=旧版に戻す（互換性確認済みの場合）
 japanese.Recover=中断した更新を整理する
+japanese.Uninstall=アンインストール（データ・設定を保持）
+japanese.UninstallConfirm=アプリを削除します。データと設定は保持されます。実行しますか？
 japanese.Run=実行
 japanese.NotRegistered=標準の登録済み導入先が確認できません。新規導入には通常Setupを使ってください。
 japanese.NoAction=操作が指定されていません。
@@ -52,6 +54,8 @@ english.Repair=Repair exact installed version (original package required)
 english.Update=Update to bundled version (ownership record required)
 english.Rollback=Roll back to retained compatible version
 english.Recover=Recover interrupted update
+english.Uninstall=Uninstall (retain data and settings)
+english.UninstallConfirm=Remove the application and keep data and settings. Continue?
 english.Run=Run
 english.NotRegistered=Registered default installation not found. Use normal Setup for a new installation.
 english.NoAction=No operation selected.
@@ -78,6 +82,7 @@ begin
   Choice.Add(CustomMessage('Update'));
   Choice.Add(CustomMessage('Rollback'));
   Choice.Add(CustomMessage('Recover'));
+  Choice.Add(CustomMessage('Uninstall'));
   Choice.SelectedValueIndex := 0;
 end;
 
@@ -91,6 +96,28 @@ begin
   Result := Lowercase(ExpandFileName(Path));
   while (Length(Result)>3) and (Result[Length(Result)]='\') do
     Delete(Result,Length(Result),1);
+end;
+
+function GetFileAttributesW(Path: String): LongWord;
+  external 'GetFileAttributesW@kernel32.dll stdcall';
+
+function SafeOwnedShortcut(Link, Target: String): Boolean;
+var Shell, Shortcut: Variant; A: LongWord;
+begin
+  Result := False;
+  A := GetFileAttributesW(Link);
+  if A=$FFFFFFFF then begin
+    Result := not FileExists(Link) and not DirExists(Link);
+    Exit;
+  end;
+  if ((A and $400)<>0) or ((A and $10)<>0) then Exit;
+  try
+    Shell := CreateOleObject('WScript.Shell');
+    Shortcut := Shell.CreateShortcut(Link);
+    Result := (Canon(Shortcut.TargetPath)=Canon(Target)) and (Shortcut.Arguments='');
+  except
+    Result := False;
+  end;
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
@@ -107,13 +134,21 @@ begin
   else if Choice.SelectedValueIndex=1 then Action := 'update'
   else if Choice.SelectedValueIndex=2 then Action := 'rollback'
   else if Choice.SelectedValueIndex=3 then Action := 'recover'
+  else if Choice.SelectedValueIndex=4 then Action := 'uninstall'
   else Action := '';
-  if (Action<>'repair') and (Action<>'update') and (Action<>'rollback') and (Action<>'recover') then Exit;
+  if (Action<>'repair') and (Action<>'update') and (Action<>'rollback') and (Action<>'recover') and (Action<>'uninstall') then Exit;
   if FinishedOperation then begin
     Result := '';
     Exit;
   end;
   Result := CustomMessage('Failed');
+  if Action='uninstall' then begin
+    if not SafeOwnedShortcut(ExpandConstant('{userdesktop}\@@APP_ID@@.lnk'),AddBackslash(Existing)+'AFLauncher.exe') then Exit;
+    if not SafeOwnedShortcut(ExpandConstant('{userstartup}\@@APP_ID@@.lnk'),AddBackslash(Existing)+'AFLauncher.exe') then Exit;
+    if not SafeOwnedShortcut(ExpandConstant('{userprograms}\@@APP_ID@@\@@APP_ID@@.lnk'),AddBackslash(Existing)+'AFLauncher.exe') then Exit;
+    if not WizardSilent then
+      if MsgBox(CustomMessage('UninstallConfirm'),mbConfirmation,MB_YESNO)<>IDYES then Exit;
+  end;
   try
     ExtractTemporaryFile('af-update-worker.exe');
     ExtractTemporaryFile('app-dist.json');
@@ -125,6 +160,7 @@ begin
     ExtractTemporaryFile('@@ARCHIVE@@');
     Args := ExpandConstant('--profile "{tmp}\app-dist.json" --managed-root "{localappdata}\@@APP_ID@@\managed" '+
       'maintain --operation '+Action+' --install-root "{localappdata}\Programs\@@APP_ID@@" --bundle-root "{tmp}" --runtime-sha256 @@RUNTIME_DIGEST@@ --manifest "{tmp}\manifest.json" --archive "{tmp}\@@ARCHIVE@@" --trusted-manifest-sha256 @@DIGEST@@ --confirm');
+    if (Action='uninstall') and WizardSilent then Args := Args+' --uninstall-silent';
     if not Exec(ExpandConstant('{tmp}\af-update-worker.exe'), Args, ExpandConstant('{tmp}'), SW_HIDE, ewWaitUntilTerminated, ExitCode) then Exit;
     if ExitCode<>0 then Exit;
     FinishedOperation := True;

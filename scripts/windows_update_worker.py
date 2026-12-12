@@ -79,10 +79,11 @@ def main(argv=None):
         a.add_argument("--trusted-manifest-sha256",required=True)
         a.add_argument("--confirm",action="store_true")
     a=subs.add_parser("maintain")
-    a.add_argument("--operation", choices=("repair","update","rollback","recover"), required=True)
+    a.add_argument("--operation", choices=("repair","update","rollback","recover","uninstall"), required=True)
     a.add_argument("--install-root", type=Path, required=True)
     a.add_argument("--bundle-root", type=Path, required=True)
     a.add_argument("--runtime-sha256", required=True)
+    a.add_argument("--uninstall-silent", action="store_true")
     a.add_argument("--manifest", type=Path, required=True)
     a.add_argument("--archive", type=Path, required=True)
     a.add_argument("--trusted-manifest-sha256", required=True)
@@ -116,6 +117,18 @@ def main(argv=None):
             # excludes other Setup instances; each phase shares the core lock.
             # A completed payload update with incomplete runtime restoration
             # can be retried using the exact same trusted package.
+            if args.operation=="uninstall":
+                # No app/active-state launch is required. Do not reset a damaged
+                # managed state; the standard uninstaller preserves it.
+                with core.locked(root):
+                    exe=fixed.verified_uninstaller(install,p)
+                    reset_dll_directory()
+                    options=["/NORESTART"]
+                    if args.uninstall_silent:
+                        options.extend(["/VERYSILENT","/SUPPRESSMSGBOXES"])
+                    rc=subprocess.run([str(exe),*options],cwd=install,check=False).returncode
+                    w.need(rc==0,"Registered uninstall failed or was cancelled.")
+                return 0
             with core.locked(root):
                 state=core.state_read(root,p)
                 if args.operation in ("repair","update"):

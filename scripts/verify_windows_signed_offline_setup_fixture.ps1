@@ -130,12 +130,21 @@ $sc=Get-Content -LiteralPath $state -Raw | ConvertFrom-Json
 if ($sc.previous -ne '0.2.0' -or $sc.high_water -ne '0.3.0' -or [IO.File]::ReadAllText($active) -ne 'damaged old payload') { throw 'Damaged upgrade did not preserve healthy fallback and old files' }
 Run-Maintenance $cReceipt 'rollback'
 Launch '0.2.0'
-$unins=Get-ChildItem -LiteralPath $install -Filter 'unins*.exe' | Select-Object -First 1
-if(!$unins){throw 'Uninstaller missing'}
-$proc=Start-Process -FilePath $unins.FullName -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART') -PassThru
-if(!$proc.WaitForExit(120000)){$proc.Kill();throw 'Uninstall timeout'}
-if($proc.ExitCode -ne 0){throw 'Uninstall failed'}
+$ownedUninstall=Get-ItemProperty -LiteralPath $key
+$unins=Get-Item -LiteralPath $ownedUninstall.AFUninstallPath
+$log=[IO.Path]::ChangeExtension($unins.FullName,'.dat')
+$logOriginal=[IO.File]::ReadAllBytes($log)
+$extra=Join-Path $install 'unrelated.txt'
+[IO.File]::WriteAllText($extra,'unrelated canary')
+[IO.File]::WriteAllText($log,'damaged uninstall log')
+Run-Maintenance $cReceipt 'uninstall' $false
+if (!(Test-Path -LiteralPath $key) -or !(Test-Path -LiteralPath $extra) -or (Hash $canary) -ne $keep) { throw 'Rejected uninstall changed data' }
+[IO.File]::WriteAllBytes($log,$logOriginal)
+[IO.File]::WriteAllText((Join-Path $install 'AFLauncher.exe'),'broken before uninstall')
+[IO.File]::WriteAllText($worker,'broken before uninstall')
+Run-Maintenance $cReceipt 'uninstall'
+
 for($j=0;$j -lt 60 -and ((Test-Path -LiteralPath (Join-Path $install 'AFLauncher.exe')) -or (Test-Path -LiteralPath $key) -or (Test-Path -LiteralPath $arp) -or (Test-Path -LiteralPath $desktop) -or (Test-Path -LiteralPath $menu));$j++){Start-Sleep -Seconds 1}
 foreach($path in @((Join-Path $install 'AFLauncher.exe'),$key,$arp,$desktop,$menu)){if(Test-Path -LiteralPath $path){throw 'Owned registration remains'}}
-if((Hash $canary) -ne $keep -or !(Test-Path -LiteralPath (Join-Path $managed ('versions\0.2.0\'+$p.exe)))){throw 'Uninstall lost data/version'}
+if((Hash $canary) -ne $keep -or [IO.File]::ReadAllText($extra) -ne 'unrelated canary' -or !(Test-Path -LiteralPath (Join-Path $managed ('versions\0.2.0\'+$p.exe)))){throw 'Uninstall lost data/version'}
 Write-Host "Own-use signed offline Setup install/independent repair/update/reinstall/rollback/uninstall and data preservation PASS; Setup bytes=$($r.setup.size)"

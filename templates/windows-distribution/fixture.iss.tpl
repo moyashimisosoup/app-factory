@@ -54,6 +54,7 @@ Name: "{userdesktop}\@@APP_ID@@"; Filename: "{app}\@@EXE@@"; Tasks: desktopicon
 Name: "{userstartup}\@@APP_ID@@"; Filename: "{app}\@@EXE@@"; Tasks: startup
 [Registry]
 Root: HKCU; Subkey: "Software\AppFactoryApps\@@APP_ID@@"; ValueType: string; ValueName: "InstallDir"; ValueData: "{app}"; Flags: uninsdeletevalue uninsdeletekeyifempty
+@@UNINSTALL_RECEIPT_REGISTRY@@
 [Run]
 Filename: "{app}\@@EXE@@"; Description: "{cm:LaunchProgram,@@APP_NAME@@}"; Flags: nowait postinstall skipifsilent runasoriginaluser unchecked
 [Code]
@@ -152,7 +153,7 @@ begin
   Result := '';
 end;
 procedure CurStepChanged(CurStep: TSetupStep);
-var Existing, Target, Link: String; BootstrapExit: Integer;
+var Existing, Target, Link, UninstallExe, UninstallData, UninstallMsg, MsgDigest: String; BootstrapExit: Integer;
 begin
   if (CurStep=ssInstall) and RegQueryStringValue(HKCU,'Software\AppFactoryApps\@@APP_ID@@','InstallDir',Existing) then begin
     Target := AddBackslash(Existing)+'@@EXE@@';
@@ -162,6 +163,7 @@ begin
     if (not WizardIsTaskSelected('desktopicon')) and SafeShortcut(Link,Target,True) then DeleteFile(Link);
   end;
 @@BOOTSTRAP_CODE@@
+@@UNINSTALL_RECEIPT_CODE@@
 end;
 procedure InitializeUninstallProgressForm;
 begin
