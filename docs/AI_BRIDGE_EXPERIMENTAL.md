@@ -197,3 +197,22 @@ APP-040の固有schema追加後の[CI](https://github.com/moyashimisosoup/weathe
 新たな許諾/再配布/Basic同期を行わない。所有者による権利範囲の確認後に固定版試験を
 承認されたアプリの隔離branchで実施する。既存独立adapterへ戻せることを条件とする。
 Experimental維持。
+
+## E3b 既存2アプリとの同一module置換比較（隔離・読み取り専用）
+
+E3a [総合CI](https://github.com/moyashimisosoup/app-factory/actions/runs/49032879799) 成功。
+APP-040 #8はmainへ統合され、main ad9de1ce855fe306016a6dfd891afb67107c0776 から
+評価する。APP-038 #50はdraft bdf8355aa3e392f64a327c8bb068fc91948973da のまま。
+両方Public、GitHub license metadataはnull。既存の限定AF-Windows MITは適用外。
+所有者の継続指示に基づく一時checkout・合成評価に限定し、恒久的な複製・
+コード配布・ライセンス付与・アプリ変更・公開は行わない。
+
+[固定版](../evaluation/ai-bridge/portability-pins.json) と
+[置換比較試験](../evaluation/ai-bridge/portability.test.mjs) を追加。
+別のpath-scoped CIで両repoの固定HEAD/blob/作業ツリーを照合し、元adapterの
+パーサー・日時検証・envelope検証だけを同一Factory moduleへメモリ内で差し替える。
+実際の固有validation/分析エンジンは元のコードを利用し、元adapterの結果と比較する。
+既存appのzone制限（UTC単独名を許容しない）と年/負時刻条件は互換性wrapperに残す。
+この置換試験は本番loaderではない。app内の同一module永続採用・権利・汎用schema
+検証・実UI・永続確定・MCPは引き続き未検収。将来のadoptionは固定版と
+ライセンス、既存adapter rollback、別PR/CIによる実app検収を要する。

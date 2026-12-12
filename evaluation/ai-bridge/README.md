@@ -39,3 +39,19 @@ Browser smoke: `python3 scripts/verify_ai_bridge_browser.py` with installed Chro
 Uses a temporary profile and loopback HTTP allowlist serving only synthetic fixtures;
 no external AI, external endpoints, app storage or real data. Browser imports the exact
 same module and checks all 31 vectors plus routing and DST. This is not actual app UI testing.
+
+## E3b read-only portability experiment
+
+The dedicated workflow checks out two fixed public app revisions owned by the same
+owner. It verifies HEAD, Git blob identities and clean working trees. The Factory-only
+test substitutes just the boundary functions and envelope gate in the verified adapter
+text **in memory**, then compares the original and substituted adapters against the
+same synthetic inputs and existing app models. Neither app checkout is modified;
+nothing is vendored, pushed, uploaded or deployed. This is not a production loader.
+UTC support remains off in the app compatibility wrappers, and each app's time limits
+and reserved keys are retained. The test is intentionally pin-bound; a new upstream
+revision must be reviewed before changing anchors or pins. The workflow is path-scoped
+so unrelated Factory PRs do not depend on these app checkouts.
+The repos have no detected general license; this is owner-directed evaluation, not a
+new license grant or redistribution authorization. Persistent shared-module adoption
+remains blocked on an explicit rights decision. No runtime network fetch is proposed.
