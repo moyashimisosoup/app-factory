@@ -8,7 +8,7 @@ import shutil
 ROOT=Path(__file__).resolve().parents[1]
 MODULES={"Core","Auth","Database","Sync","Storage","Scheduler","Monitor"}
 FILES={
-    "Core":["package.json",".gitignore","src/index.mjs","tests/core.test.mjs",
+    "Core":["package.json","package-lock.json",".gitignore","src/index.mjs","tests/core.test.mjs",
             "wrangler.config.ts","cloudflare.config.ts"],
     "Auth":["modules/auth-reference.md"],
     "Database":["migrations/0001_initial.sql","tests/database_test.py"],

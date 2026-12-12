@@ -66,4 +66,23 @@ jobs:
           PY
           cd "$RUNNER_TEMP/cf-core-only"
           npm test
-      # CLI build/runtime re-evaluation is deferred to APP-038 and reviewed lock.
+      - name: Check and install fixed dependencies for both generated projects
+        run: |
+          for project in cf-kit cf-core-only; do
+            (
+              cd "$RUNNER_TEMP/$project"
+              cmp package-lock.json "$GITHUB_WORKSPACE/kits/cloudflare/template/package-lock.json"
+              npm ci --ignore-scripts --no-audit --no-fund
+              npm audit
+              npm ci --no-audit --no-fund
+              cmp package-lock.json "$GITHUB_WORKSPACE/kits/cloudflare/template/package-lock.json"
+              npm ls cf wrangler miniflare workerd ws
+              npm test
+              for mode in staging production; do
+                ./node_modules/.bin/cf build --mode "$mode"
+                ./node_modules/.bin/cf deploy --prebuilt --dry-run --no-provision
+              done
+            )
+          done
+          echo 'Fixed Kit: default and Core-only, both modes dry-run PASS'
+

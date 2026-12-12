@@ -6,10 +6,10 @@
   "scripts": {
     "test": "node --test tests/*.test.mjs",
     "build": "cf build",
-    "dry-run": "cf deploy --dry-run"
+    "dry-run": "cf deploy --prebuilt --dry-run --no-provision"
   },
   "devDependencies": {
     "cf": "1.0.0",
-    "wrangler": "4.163.0"
+    "wrangler": "4.173.1"
   }
 }
