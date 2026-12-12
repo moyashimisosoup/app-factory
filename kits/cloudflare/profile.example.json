@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "app_id": "APP-000",
+  "slug": "af-cf-fixture",
+  "modules": [
+    "Core",
+    "Auth",
+    "Database",
+    "Sync",
+    "Monitor"
+  ],
+  "plan": "free",
+  "fixture": true,
+  "environments": {
+    "staging": {
+      "worker": "af-cf-fixture-staging",
+      "account_id": null,
+      "d1_id": "00000000-0000-4000-8000-000000000001"
+    },
+    "production": {
+      "worker": "af-cf-fixture-production",
+      "account_id": null,
+      "d1_id": "00000000-0000-4000-8000-000000000002"
+    }
+  },
+  "remote_deploy": false
+}

@@ -54,3 +54,6 @@
 新規アプリの設定・検収生成は [検収レコード](WINDOWS_ADOPTION_EVIDENCE.md) を参照。固定kit commit、固定app commit、架空データのみで評価。生成器は新規ディレクトリにだけ書き込む。正式導入・コード複製・署名・公開には権利確認と各承認が必要。Repo生成用PATの権限は変更しない。
 
 新規Windowsでは [標準配布ビルド入口](WINDOWS_NEW_APP_BUILD.md) を初期設計に取り込み、本体/署名/Setup/更新のタスクを必須にする。ローカル評価と正式公開の条件を混同しない。
+
+## Cloudflare Kit（必要時のみ）
+静的Webは既存Pagesスターター。API/認証/同期/DB等の必要がある場合は既存選択肢と比較。[Cloudflare Kit](../kits/cloudflare/README.md) は所有者管理下で明示選択するPreview評価資産。固定lockと認証情報なしCIで評価し、自動導入・実環境検収済みとは扱わない。Auth/Sync/Storage/Schedulerは参照・契約段階。Basic同期・他Repoへの組込みは権利と承認を別途確認する。新規APP-IDを創作せず台帳照合。秘密なしCIを先行、既存staging適用・本番変更・課金・リソース作成削除は別承認。既存Wranglerは継続可。

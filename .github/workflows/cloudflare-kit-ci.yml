@@ -1,0 +1,88 @@
+name: Cloudflare Kit credential-free evaluation
+on:
+  pull_request:
+    paths:
+      - 'kits/cloudflare/**'
+      - '.github/workflows/cloudflare-kit-ci.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'kits/cloudflare/**'
+      - '.github/workflows/cloudflare-kit-ci.yml'
+permissions:
+  contents: read
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      CI: 'true'
+      CF_SEND_TELEMETRY: 'false'
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.3'
+      - name: Refuse Cloudflare credentials and context before local tests
+        run: |
+          python - <<'PY'
+          import os
+          denied = [key for key, value in os.environ.items() if value and (
+              key.startswith(("CLOUDFLARE_", "CF_API_", "WRANGLER_API_"))
+              or key in ("CF_ACCOUNT_ID", "CF_ZONE_ID", "TUNNEL_MANAGEMENT_TOKEN")
+          )]
+          if denied:
+              raise SystemExit("Cloudflare credentials/context prohibited in this evaluation")
+          print("No Cloudflare credentials/context passed in checked environment")
+          PY
+      - name: Validate selected modules and render isolated sample
+        run: |
+          python -m unittest discover -s kits/cloudflare/scripts -p 'test_*.py' -v
+          python kits/cloudflare/scripts/render.py kits/cloudflare/profile.example.json "$RUNNER_TEMP/cf-kit"
+      - name: Local mock tests without credentials
+        working-directory: ${{ runner.temp }}/cf-kit
+        run: |
+          npm test
+          python tests/database_test.py
+
+      - name: Generate and test Core-only project
+        run: |
+          python - <<'PY'
+          import json, os, sys
+          from pathlib import Path
+          sys.path.insert(0, "kits/cloudflare/scripts")
+          from render import read, render
+          p = read("kits/cloudflare/profile.example.json")
+          p["modules"] = ["Core"]
+          for e in p["environments"].values():
+              e["d1_id"] = None
+          render(p, Path(os.environ["RUNNER_TEMP"]) / "cf-core-only")
+          PY
+          cd "$RUNNER_TEMP/cf-core-only"
+          npm test
+      - name: Check and install fixed dependencies for both generated projects
+        run: |
+          for project in cf-kit cf-core-only; do
+            (
+              cd "$RUNNER_TEMP/$project"
+              cmp package-lock.json "$GITHUB_WORKSPACE/kits/cloudflare/template/package-lock.json"
+              npm ci --ignore-scripts --no-audit --no-fund
+              npm audit
+              npm ci --no-audit --no-fund
+              cmp package-lock.json "$GITHUB_WORKSPACE/kits/cloudflare/template/package-lock.json"
+              npm ls cf wrangler miniflare workerd ws
+              npm test
+              for mode in staging production; do
+                ./node_modules/.bin/cf build --mode "$mode"
+                ./node_modules/.bin/cf deploy --prebuilt --dry-run --no-provision
+              done
+            )
+          done
+          echo 'Fixed Kit: default and Core-only, both modes dry-run PASS'
+

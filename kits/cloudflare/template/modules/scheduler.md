@@ -1,0 +1,1 @@
+Scheduler: contract-only. UTC schedule, idempotency key per scheduled occurrence, bounded retries, overlap protection, no personal data in logs, quota budget; enable trigger only after separate approval. No runtime trigger.
