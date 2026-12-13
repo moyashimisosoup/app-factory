@@ -112,3 +112,47 @@ class RepairTests(unittest.TestCase):
         with self.assertRaises(OSError):
             self.repair()
         self.preserved()
+
+    def test_explicit_receipt_restore_for_missing_and_unreadable_metadata(self):
+        receipt = self.folder / "receipt.json"
+        expected = receipt.read_bytes()
+        receipt.write_bytes(b"corrupt")
+        self.assertTrue(self.repair(restore_receipt=True)["restored"])
+        self.assertEqual(receipt.read_bytes(), expected)
+        receipt.unlink()
+        self.assertTrue(self.repair(restore_receipt=True)["restored"])
+        self.assertEqual(receipt.read_bytes(), expected)
+        self.assertFalse(self.repair(restore_receipt=True)["restored"])
+        self.preserved()
+
+    def test_receipt_restore_refuses_conflicting_evidence(self):
+        receipt = self.folder / "receipt.json"
+        original = json.loads(receipt.read_bytes())
+        original["manifest_sha256"] = "0" * 64
+        conflict = json.dumps(original).encode()
+        receipt.write_bytes(conflict)
+        with self.assertRaisesRegex(w.ValidationError, "Readable receipt"):
+            self.repair(restore_receipt=True)
+        self.assertEqual(receipt.read_bytes(), conflict)
+
+        receipt.write_bytes(b"corrupt")
+        other = self.package("0.2.0", "-other")
+        with self.assertRaisesRegex(w.ValidationError, "payload bytes"):
+            self.repair(other, restore_receipt=True)
+        with self.assertRaisesRegex(w.ValidationError, "trust digest"):
+            self.repair(restore_receipt=True, trusted_manifest_sha256="0" * 64)
+        (self.folder / "unexpected").mkdir()
+        with self.assertRaisesRegex(w.ValidationError, "inventory"):
+            self.repair(restore_receipt=True)
+        self.assertEqual(receipt.read_bytes(), b"corrupt")
+        self.preserved()
+
+    def test_receipt_restore_cannot_bypass_payload_repair(self):
+        receipt = self.folder / "receipt.json"
+        receipt.unlink()
+        self.exe.write_bytes(b"damaged")
+        with self.assertRaisesRegex(w.ValidationError, "payload bytes"):
+            self.repair(restore_receipt=True)
+        self.assertFalse(receipt.exists())
+        self.assertEqual(self.exe.read_bytes(), b"damaged")
+        self.preserved()

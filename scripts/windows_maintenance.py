@@ -1,8 +1,8 @@
-"""Bounded offline same-version repair, using the existing update engine.
-Requires intact identity, state and exact original receipt, independently trusted
-manifest digest and explicit confirmation. Run from a freshly obtained trusted
-worker, not the damaged installation. No production or redistribution grant.
+"""Bounded offline same-version maintenance using the existing update engine.
+Repair requires the original receipt. Explicit receipt restoration requires an
+exact match between the installed payload and the independently trusted bundle.
 """
+import json
 import os
 from pathlib import Path
 import tempfile
@@ -29,7 +29,35 @@ def inventory(folder):
     return dirs, files
 
 
-def repair(root, p, manifest, archive, *, trusted_manifest_sha256, confirm=False, health=None):
+def restore_verified_receipt(target, source):
+    """Replace only missing or unreadable metadata after matching every owned path."""
+    receipt, expected = target / "receipt.json", source / "receipt.json"
+    desired_dirs, desired_files = inventory(source)
+    actual_dirs, actual_files = inventory(target)
+    payload = desired_files - {"receipt.json"}
+    w.need(actual_dirs == desired_dirs and actual_files - {"receipt.json"} == payload,
+           "Installed payload inventory differs from the trusted package.")
+    w.need(all(core.digest_file(target / name) == core.digest_file(source / name) for name in payload),
+           "Installed payload bytes differ from the trusted package.")
+    if "receipt.json" in actual_files:
+        w.need(core.plain(receipt).st_size <= core.MAX_RECEIPT, "Receipt too large.")
+        if core.digest_file(receipt) == core.digest_file(expected):
+            return False
+        try:
+            with receipt.open("rb") as stream:
+                raw = stream.read(core.MAX_RECEIPT + 1)
+            w.need(len(raw) <= core.MAX_RECEIPT, "Receipt too large.")
+            json.loads(raw.decode("utf-8"), object_pairs_hook=w.pairs)
+        except (json.JSONDecodeError, UnicodeError):
+            pass
+        else:
+            raise w.ValidationError("Readable receipt disagrees with the trusted package.")
+    os.replace(expected, receipt)
+    return True
+
+
+def repair(root, p, manifest, archive, *, trusted_manifest_sha256, confirm=False, health=None,
+           restore_receipt=False):
     w.need(confirm is True and callable(health), "Explicit repair approval and isolated health adapter required.")
     w.need(p["update_adapter"] == "offline-fixture" and p["rollback_policy"] == "compatible",
            "Offline compatible evaluation only.")
@@ -41,8 +69,8 @@ def repair(root, p, manifest, archive, *, trusted_manifest_sha256, confirm=False
         target = root / "versions" / p["version"]
         core.plain(target, True)
         receipt = target / "receipt.json"
-        core.plain(receipt)
-        w.need(receipt.stat().st_size <= core.MAX_RECEIPT, "Receipt too large.")
+        if not restore_receipt:
+            w.need(core.plain(receipt).st_size <= core.MAX_RECEIPT, "Receipt too large.")
         # Reuse the complete existing manifest, archive, extraction, receipt
         # and isolated smoke validation in a separate managed root.
         with tempfile.TemporaryDirectory(prefix="repair-", dir=root / "staging") as work:
@@ -52,6 +80,11 @@ def repair(root, p, manifest, archive, *, trusted_manifest_sha256, confirm=False
                        confirm=True, health=health)
             source = staged_root / "versions" / p["version"]
             expected = source / "receipt.json"
+            if restore_receipt:
+                w.need(core.state_read(root, p) == state, "State changed before receipt restoration.")
+                restored = restore_verified_receipt(target, source)
+                core.verify_version(root, p, state["active"])
+                return {"status": "receipt_verified", "version": p["version"], "restored": restored}
             w.need(core.digest_file(receipt) == core.digest_file(expected),
                    "Original receipt differs from independently verified package.")
             desired_dirs, desired_files = inventory(source)

@@ -103,6 +103,16 @@ if ((Hash $active) -ne $damagedApp -or (Hash $state) -ne $stateA) { throw 'Unsel
 Run-Setup $r 'repair'
 if ((Hash $active) -ne (Hash (Join-Path $out ('app-payload\signed\'+$p.exe))) -or (Hash $state) -ne $stateA -or (Hash $worker) -eq $damagedWorker) { throw 'Independent repair mismatch' }
 Launch '0.1.0'
+$activeReceipt=Join-Path $managed 'versions\0.1.0\receipt.json'
+$activeReceiptHash=Hash $activeReceipt
+[IO.File]::WriteAllText($activeReceipt,'corrupt payload receipt')
+Run-Setup $r 'repair' $false
+Run-Setup $r 'restore-receipt'
+if ((Hash $activeReceipt) -ne $activeReceiptHash -or (Hash $state) -ne $stateA) { throw 'Corrupt payload receipt recovery mismatch' }
+Remove-Item -LiteralPath $activeReceipt
+Run-Setup $r 'restore-receipt'
+if ((Hash $activeReceipt) -ne $activeReceiptHash -or (Hash $state) -ne $stateA) { throw 'Missing payload receipt recovery mismatch' }
+Launch '0.1.0'
 [IO.File]::WriteAllText((Join-Path $install 'AFLauncher.exe'),'damaged launcher')
 Run-Setup $r 'repair'
 Launch '0.1.0'

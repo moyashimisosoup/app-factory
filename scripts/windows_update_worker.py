@@ -80,7 +80,8 @@ def main(argv=None):
         a.add_argument("--confirm",action="store_true")
         if name=="bootstrap": a.add_argument("--state-recovery",action="store_true")
     a=subs.add_parser("maintain")
-    a.add_argument("--operation", choices=("repair","update","rollback","recover","restore-state","uninstall"), required=True)
+    a.add_argument("--operation", choices=("repair","update","rollback","recover","restore-state","uninstall",
+                                           "restore-receipt"), required=True)
     a.add_argument("--install-root", type=Path, required=True)
     a.add_argument("--bundle-root", type=Path, required=True)
     a.add_argument("--runtime-sha256", required=True)
@@ -120,6 +121,12 @@ def main(argv=None):
             # can be retried using the exact same trusted package.
             if args.operation=="restore-state":
                 result=core.recover_state(root,p,confirm=True)
+                print(json.dumps(result,ensure_ascii=True,sort_keys=True))
+                return 0
+            if args.operation=="restore-receipt":
+                result=maintenance.repair(root,p,args.manifest,args.archive,
+                                          trusted_manifest_sha256=args.trusted_manifest_sha256,
+                                          confirm=True,health=smoke,restore_receipt=True)
                 print(json.dumps(result,ensure_ascii=True,sort_keys=True))
                 return 0
             if args.operation=="uninstall":
