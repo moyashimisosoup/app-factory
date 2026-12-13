@@ -81,7 +81,7 @@ def main(argv=None):
         if name=="bootstrap": a.add_argument("--state-recovery",action="store_true")
     a=subs.add_parser("maintain")
     a.add_argument("--operation", choices=("repair","update","rollback","recover","restore-state","uninstall",
-                                           "restore-receipt"), required=True)
+                                           "restore-receipt","backup-uninstaller","restore-uninstaller"), required=True)
     a.add_argument("--install-root", type=Path, required=True)
     a.add_argument("--bundle-root", type=Path, required=True)
     a.add_argument("--runtime-sha256", required=True)
@@ -127,6 +127,12 @@ def main(argv=None):
                 result=maintenance.repair(root,p,args.manifest,args.archive,
                                           trusted_manifest_sha256=args.trusted_manifest_sha256,
                                           confirm=True,health=smoke,restore_receipt=True)
+                print(json.dumps(result,ensure_ascii=True,sort_keys=True))
+                return 0
+            if args.operation in ("backup-uninstaller","restore-uninstaller"):
+                with core.locked(root):
+                    result=fixed.maintain_uninstaller(
+                        root,install,p,restore_backup=args.operation=="restore-uninstaller")
                 print(json.dumps(result,ensure_ascii=True,sort_keys=True))
                 return 0
             if args.operation=="uninstall":

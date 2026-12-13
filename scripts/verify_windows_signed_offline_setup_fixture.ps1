@@ -164,13 +164,18 @@ Launch '0.2.0'
 $ownedUninstall=Get-ItemProperty -LiteralPath $key
 $unins=Get-Item -LiteralPath $ownedUninstall.AFUninstallPath
 $log=[IO.Path]::ChangeExtension($unins.FullName,'.dat')
-$logOriginal=[IO.File]::ReadAllBytes($log)
+$logOriginal=Hash $log
+$uninsOriginal=Hash $unins.FullName
+Run-Setup $cReceipt 'backup-uninstaller'
 $extra=Join-Path $install 'unrelated.txt'
 [IO.File]::WriteAllText($extra,'unrelated canary')
 [IO.File]::WriteAllText($log,'damaged uninstall log')
+Remove-Item -LiteralPath $unins.FullName
 Run-Setup $cReceipt 'uninstall' $false
 if (!(Test-Path -LiteralPath $key) -or !(Test-Path -LiteralPath $extra) -or (Hash $canary) -ne $keep) { throw 'Rejected uninstall changed data' }
-[IO.File]::WriteAllBytes($log,$logOriginal)
+Run-Setup $cReceipt 'backup-uninstaller' $false
+Run-Setup $cReceipt 'restore-uninstaller'
+if ((Hash $log) -ne $logOriginal -or (Hash $unins.FullName) -ne $uninsOriginal) { throw 'Uninstaller recovery byte mismatch' }
 [IO.File]::WriteAllText((Join-Path $install 'AFLauncher.exe'),'broken before uninstall')
 [IO.File]::WriteAllText($worker,'broken before uninstall')
 Run-Setup $cReceipt 'uninstall'

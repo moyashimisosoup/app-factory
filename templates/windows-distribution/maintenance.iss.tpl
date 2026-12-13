@@ -43,6 +43,8 @@ japanese.Rollback=旧版に戻す（互換性確認済みの場合）
 japanese.Recover=中断した更新を整理する
 japanese.RestoreState=破損した版管理記録を復元
 japanese.RestoreReceipt=稼働版のファイル所有記録を復元
+japanese.BackupUninstaller=アンインストーラーの復旧用コピーを保存
+japanese.RestoreUninstaller=保存済みコピーからアンインストーラーを復元
 japanese.Uninstall=アンインストール（データ・設定を保持）
 japanese.UninstallConfirm=アプリを削除します。データと設定は保持されます。実行しますか？
 japanese.Run=実行
@@ -58,6 +60,8 @@ english.Rollback=Roll back to retained compatible version
 english.Recover=Recover interrupted update
 english.RestoreState=Restore damaged version state
 english.RestoreReceipt=Restore the active version's file receipt
+english.BackupUninstaller=Save a recovery copy of the uninstaller
+english.RestoreUninstaller=Restore the uninstaller from its saved copy
 english.Uninstall=Uninstall (retain data and settings)
 english.UninstallConfirm=Remove the application and keep data and settings. Continue?
 english.Run=Run
@@ -89,6 +93,8 @@ begin
   Choice.Add(CustomMessage('RestoreState'));
   Choice.Add(CustomMessage('Uninstall'));
   Choice.Add(CustomMessage('RestoreReceipt'));
+  Choice.Add(CustomMessage('BackupUninstaller'));
+  Choice.Add(CustomMessage('RestoreUninstaller'));
   Choice.SelectedValueIndex := 0;
 end;
 
@@ -143,9 +149,12 @@ begin
   else if Choice.SelectedValueIndex=4 then Action := 'restore-state'
   else if Choice.SelectedValueIndex=5 then Action := 'uninstall'
   else if Choice.SelectedValueIndex=6 then Action := 'restore-receipt'
+  else if Choice.SelectedValueIndex=7 then Action := 'backup-uninstaller'
+  else if Choice.SelectedValueIndex=8 then Action := 'restore-uninstaller'
   else Action := '';
   if (Action<>'repair') and (Action<>'update') and (Action<>'rollback') and (Action<>'recover') and
-     (Action<>'restore-state') and (Action<>'uninstall') and (Action<>'restore-receipt') then Exit;
+     (Action<>'restore-state') and (Action<>'uninstall') and (Action<>'restore-receipt') and
+     (Action<>'backup-uninstaller') and (Action<>'restore-uninstaller') then Exit;
   if FinishedOperation then begin
     Result := '';
     Exit;

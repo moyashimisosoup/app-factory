@@ -4,6 +4,8 @@ The outer Setup is independently trusted; the installed receipt is ownership
 metadata, not a signature or trust root. Same-user hostile modification is out
 of scope, as in the update core. No deletion or new registry entries.
 """
+import hashlib
+import json
 import os
 import re
 import shutil
@@ -87,16 +89,8 @@ def restore(install, source, p, digest):
         dst = install / name
         if dst.exists() and core.digest_file(dst) == desired["files"][name]:
             continue
-        fd, temp = tempfile.mkstemp(prefix=".af-runtime-", dir=install)
-        os.close(fd)
-        try:
-            shutil.copyfile(source / name, temp)
-            w.need(core.digest_file(Path(temp)) == desired["files"][name], "Runtime copy changed.")
-            os.replace(temp, dst)
-            count += 1
-        finally:
-            if os.path.exists(temp):
-                os.unlink(temp)
+        replace_verified_file(source / name, dst, desired["files"][name])
+        count += 1
     w.need(receipt(install, p) == desired, "Fixed runtime verification failed.")
     # Commit ownership last. Old ownership allows retry if replacement stopped
     # halfway. This is not a whole-directory or power-loss transaction.
@@ -104,11 +98,20 @@ def restore(install, source, p, digest):
     return count
 
 
-def verified_uninstaller(install, p):
-    """Verify the Inno executable and deletion log captured by the trusted
-    initial/reinstall Setup. Never execute arbitrary registry command strings.
-    A local receipt does not protect against a hostile same-user process.
-    """
+def replace_verified_file(source, destination, digest):
+    fd, temp = tempfile.mkstemp(prefix=".af-runtime-", dir=destination.parent)
+    os.close(fd)
+    try:
+        shutil.copyfile(source, temp)
+        w.need(core.digest_file(Path(temp)) == digest, "Runtime copy changed.")
+        os.replace(temp, destination)
+    finally:
+        if os.path.exists(temp):
+            os.unlink(temp)
+
+
+def uninstall_ownership(install, p):
+    """Bind Inno's original hashes and file names to the registered install."""
     import winreg
     install = core.path_root(install)
     core.plain(install, True)
@@ -130,19 +133,79 @@ def verified_uninstaller(install, p):
                          p["installer_guid"] + "}_is1",0,winreg.KEY_READ | winreg.KEY_WOW64_64KEY) as key:
         command=string(key,"UninstallString")
         w.need(command in (str(exe), '"'+str(exe)+'"'), "Registered uninstall command mismatch.")
-    # Refuse links even in unrelated descendants; the original deletion log
-    # is trusted only for the real, nonredirected install directory.
+    w.need(all(re.fullmatch("[0-9a-f]{64}", digest) or (suffix == ".msg" and digest == "")
+               for suffix, digest in expected.items()), "Invalid uninstall ownership digest.")
+    files = {exe.with_suffix(suffix).name: digest for suffix, digest in expected.items()}
+    return exe, files
+
+
+def check_uninstall_tree(install):
+    # The original deletion log only applies to the real install directory.
     def fail(error):
         raise error
     for current,dirs,names in os.walk(install,followlinks=False,onerror=fail):
         current=Path(current);core.plain(current,True)
         for name in dirs: core.plain(current/name,True)
         for name in names: core.plain(current/name)
-    for suffix,digest in expected.items():
-        path=exe.with_suffix(suffix)
-        if suffix==".msg" and digest=="":
+
+
+def check_uninstall_files(folder, files):
+    for name, digest in files.items():
+        path = folder / name
+        if not digest:
             w.need(not path.exists() and not path.is_symlink(),"Unexpected uninstall message file.")
         else:
-            w.need(re.fullmatch("[0-9a-f]{64}",digest) and core.digest_file(path)==digest,
+            w.need(core.digest_file(path) == digest,
                    "Uninstaller or deletion log changed.")
+
+
+def verified_uninstaller(install, p):
+    """Verify the captured executable and deletion log before running either."""
+    exe, files = uninstall_ownership(install, p)
+    check_uninstall_tree(install)
+    check_uninstall_files(install, files)
     return exe
+
+
+def check_uninstall_backup(backup, files):
+    core.plain(backup, True)
+    w.need({path.name for path in backup.iterdir()} == {name for name, digest in files.items() if digest},
+           "Unexpected uninstall backup contents.")
+    check_uninstall_files(backup, files)
+
+
+def maintain_uninstaller(root, install, p, *, restore_backup=False):
+    """Capture or restore exact registered bytes while the caller holds the core lock."""
+    _, files = uninstall_ownership(install, p)
+    check_uninstall_tree(install)
+    fingerprint = hashlib.sha256(json.dumps(files, sort_keys=True).encode("utf-8")).hexdigest()
+    staging = root / "staging"
+    backup = staging / ("uninstall-backup-" + fingerprint)
+    if restore_backup:
+        check_uninstall_backup(backup, files)
+        # An unexpected message file is never owned by this registration.
+        for name, digest in files.items():
+            if not digest:
+                check_uninstall_files(install, {name: digest})
+        restored = 0
+        for name, digest in files.items():
+            target = install / name
+            if digest and (not target.exists() or core.digest_file(target) != digest):
+                replace_verified_file(backup / name, target, digest)
+                restored += 1
+        check_uninstall_files(install, files)
+        return {"status": "uninstaller_verified", "restored_files": restored}
+
+    check_uninstall_files(install, files)
+    if backup.exists() or backup.is_symlink():
+        check_uninstall_backup(backup, files)
+        return {"status": "uninstaller_backed_up", "created": False}
+    with tempfile.TemporaryDirectory(prefix="uninstall-capture-", dir=staging) as work:
+        snapshot = Path(work) / "backup"
+        snapshot.mkdir()
+        for name, digest in files.items():
+            if digest:
+                shutil.copyfile(install / name, snapshot / name)
+        check_uninstall_backup(snapshot, files)
+        snapshot.rename(backup)
+    return {"status": "uninstaller_backed_up", "created": True}

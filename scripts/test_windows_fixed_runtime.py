@@ -78,3 +78,90 @@ class FixedRuntimeTests(unittest.TestCase):
         with self.assertRaises(w.ValidationError):
             self.restore(self.b)
         self.assertEqual(self.other.read_bytes(), b"keep")
+
+
+class UninstallerRecoveryTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        base = Path(temp.name)
+        self.install = base / "install"
+        self.install.mkdir()
+        self.p = w.read_json(Path(__file__).resolve().parents[1] / "templates/windows-distribution/app-dist.example.json")
+        self.root = core.initialize(base / "managed", self.p)
+        self.exe = self.install / "unins000.exe"
+        self.log = self.exe.with_suffix(".dat")
+        self.msg = self.exe.with_suffix(".msg")
+        self.exe.write_bytes(b"uninstaller")
+        self.log.write_bytes(b"original deletion log")
+        self.other = self.install / "unrelated.txt"
+        self.other.write_bytes(b"unrelated")
+        self.ownership = {self.exe.name: core.digest_file(self.exe),
+                          self.log.name: core.digest_file(self.log), self.msg.name: ""}
+        stub = patch.object(runtime, "uninstall_ownership", return_value=(self.exe, self.ownership))
+        stub.start()
+        self.addCleanup(stub.stop)
+
+    def backup(self):
+        return runtime.maintain_uninstaller(self.root, self.install, self.p)
+
+    def restore(self):
+        return runtime.maintain_uninstaller(self.root, self.install, self.p, restore_backup=True)
+
+    def test_capture_and_restore_missing_and_damaged_originals(self):
+        self.assertTrue(self.backup()["created"])
+        self.assertFalse(self.backup()["created"])
+        self.exe.unlink()
+        self.log.write_bytes(b"damage")
+        self.assertEqual(self.restore()["restored_files"], 2)
+        self.assertEqual(self.restore()["restored_files"], 0)
+        self.assertEqual(runtime.verified_uninstaller(self.install, self.p), self.exe)
+        self.assertEqual(self.other.read_bytes(), b"unrelated")
+
+    def test_missing_or_changed_ownership_cannot_select_another_backup(self):
+        with self.assertRaises(FileNotFoundError):
+            self.restore()
+        self.backup()
+        self.exe.unlink()
+        self.ownership[self.log.name] = "0" * 64
+        with self.assertRaises(FileNotFoundError):
+            self.restore()
+        self.assertFalse(self.exe.exists())
+        self.assertEqual(self.log.read_bytes(), b"original deletion log")
+
+    def test_unexpected_message_and_corrupt_backup_stop_before_overwrite(self):
+        self.backup()
+        self.exe.unlink()
+        self.msg.write_bytes(b"unexpected")
+        with self.assertRaisesRegex(w.ValidationError, "message file"):
+            self.restore()
+        self.msg.unlink()
+        backup, = (self.root / "staging").iterdir()
+        (backup / self.log.name).write_bytes(b"invalid backup")
+        with self.assertRaisesRegex(w.ValidationError, "changed"):
+            self.restore()
+        self.assertFalse(self.exe.exists())
+
+    def test_refuse_to_capture_a_damaged_uninstaller(self):
+        self.log.write_bytes(b"damage")
+        with self.assertRaisesRegex(w.ValidationError, "changed"):
+            self.backup()
+        self.assertEqual(list((self.root / "staging").iterdir()), [])
+
+    def test_restore_can_resume_after_partial_replacement(self):
+        self.backup()
+        self.exe.unlink()
+        self.log.unlink()
+        replace = runtime.os.replace
+
+        def interrupted(source, target):
+            if target == self.log:
+                raise OSError("interrupted")
+            return replace(source, target)
+
+        with patch.object(runtime.os, "replace", side_effect=interrupted):
+            with self.assertRaisesRegex(OSError, "interrupted"):
+                self.restore()
+        self.assertTrue(self.exe.is_file())
+        self.assertFalse(self.log.exists())
+        self.assertEqual(self.restore()["restored_files"], 1)
