@@ -96,9 +96,14 @@ remove expired draft payloads under the app's own retention policy.
 - APP-038 can use the existing serialized local writer. Its isolated SYNC
   provides a separate CAS/revision and receipt reference. Cross-storage commits
   need an explicit atomicity design before either path can promise this contract.
-- The fixture uses a serialized in-memory transaction and fresh bridge
-  instances to model a reload. Browser/database durability, real identity and
-  consent, and the two app integrations require separate acceptance.
+- The Node fixture uses a serialized in-memory transaction for failure
+  injection. The Chrome fixture uses a separate loopback origin and a
+  temporary profile. It exercises abort after writing the record and receipt,
+  same-operation replay across independent IndexedDB connections, conflict
+  with a direct writer, and receipt retrieval after a document reload. Real
+  identity, consent and the two app integrations require separate acceptance.
 
 Run `node --test evaluation/ai-bridge/commit-receipt.test.mjs` from the
-Factory root. The fixture uses synthetic records exclusively.
+Factory root. Run `python scripts/verify_ai_bridge_browser.py` for the two
+Chrome checks. Use `--chrome` if the executable is outside PATH. Both
+fixtures use synthetic records exclusively.
