@@ -216,3 +216,13 @@ APP-040 #8はmainへ統合され、main ad9de1ce855fe306016a6dfd891afb67107c0776
 この置換試験は本番loaderではない。app内の同一module永続採用・権利・汎用schema
 検証・実UI・永続確定・MCPは引き続き未検収。将来のadoptionは固定版と
 ライセンス、既存adapter rollback、別PR/CIによる実app検収を要する。
+
+## E3c 入力案・分析投影の評価候補（2026-12-13 JST）
+E3b [置換比較CI](https://github.com/moyashimisosoup/app-factory/actions/runs/49034012989) 9/9および[総合CI](https://github.com/moyashimisosoup/app-factory/actions/runs/49034012905)成功。
+担当の実装を再照合：
+- APP-040 [M4A](https://github.com/moyashimisosoup/weather-wellness-checker/blob/ad9de1ce855fe306016a6dfd891afb67107c0776/docs/M4A_LOCAL_AI.md) は合成限定の本人確定・IndexedDB snapshot CAS・記録/受領証の同一transactionを実装。最新main 022fef62250270b5096477fa4ceb0eba0d32c265 の src/ai-local.mjs / local-store.mjs でも現存、[verify CI](https://github.com/moyashimisosoup/weather-wellness-checker/actions/runs/49107993137)成功。現行は内容hashによる重複防止で意図的再記録も拒否する制約がある。共通側はoperation単位の冪等性と意味重複警告を区別し、既存仕様を無断変更しない。
+- APP-039 PIXEL [E17](https://github.com/moyashimisosoup/pixel-puppet/blob/4b780bed288c07aa21dda8750f1894eb8906a448/docs/LOCAL_MOTION_PROPOSAL.md) はsource binding・試写・採用・期限・undo対応の一時的editor変更。receiptは永続保存ではなく、共通入力案管理の別用途候補。固有compiler/描画は維持、別schemaの強制移行なし。
+- APP-038 #50は既存retrospective/stats評価。既存writer/同期と原子的receiptの結合は未検収。
+新規独立評価のdraft-controller.mjsは単一ローカルslot、raw・scope・revision・期限の照合、再確認、取消、失効、clone隔離を扱う。accepted_for_appはappへ渡す確定候補であり保存成功ではない。外部AIが呼ぶtoolではない。同期validateのみ、実auth・ハッシュ・永続receipt・同時実行はapp側。再送はappの永続操作ID/receipt契約が別途必要。
+aggregate-projector.mjsは信頼済app設定による明示選択・表示許可・単位・分母・null・小標本抑止。非表示時は集計を呼ばず、出力allowlist、任意メモ/個票を含めない。期間7/30/90日はAPP-038型合成候補で全appへの強制ではない。APP-040の非気象定時件数は別投影であり、気象ゲート解除ではない。小標本抑止だけでは差分照会等による再識別防止にならない。実共有の同意/受領先/期間は別UI検収。
+両moduleはFactory内の新規評価コード、既存appからコピーなし。権利未決定につき恒久採用・再配布なし。Experimental維持。

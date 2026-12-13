@@ -55,3 +55,5 @@ so unrelated Factory PRs do not depend on these app checkouts.
 The repos have no detected general license; this is owner-directed evaluation, not a
 new license grant or redistribution authorization. Persistent shared-module adoption
 remains blocked on an explicit rights decision. No runtime network fetch is proposed.
+
+E3c: draft-controller.mjs models one ephemeral local acceptance slot; no storage or receipt. aggregate-projector.mjs models explicitly selected precomputed aggregates with allowlisted metrics, unit/denominator and small-sample suppression. Synthetic tests: node --test evaluation/ai-bridge/controllers.test.mjs. Trusted UI and app-owned authorization/transaction are required; no production adoption or license grant.
