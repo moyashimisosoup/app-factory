@@ -65,3 +65,53 @@ test("invalid selection, values and denominator rejected",()=>{
  for(const m of [{value:Infinity,denominator:8},{value:1.2,denominator:8},{value:0,denominator:9}])
   assert.throws(()=>make()({...input,selection:["on_time"],compute:()=>({on_time:m})}));
 });
+
+import {createCommitFixture} from "./commit-receipt-fixture.mjs";
+function commitFixture(){
+ let now=1000, n=0, allow=true;
+ const api=createCommitFixture({appId:"synthetic",authorize:(s)=>allow&&s==="scope-a",clock:()=>now,newId:()=>"op-"+(++n)});
+ const base={scope:"scope-a",normalized:'{"value":1}',duplicateKey:"same"};
+ const confirm=(over={})=>api.confirm({...base,revision:api.snapshot().revision,expires:now+1000,...over});
+ return {api,base,confirm,advance:t=>now+=t,deny:()=>allow=false};
+}
+test("confirmed operation is not a saved record; lost response returns same receipt",()=>{
+ const f=commitFixture(),op=f.confirm();
+ assert.equal(f.api.receipt(op),null);assert.equal(f.api.snapshot().count,0);
+ assert.throws(()=>f.api.commit(op,{loseResponse:true}),/response_lost/);
+ const saved=f.api.receipt(op);f.advance(2000);
+ assert.deepEqual(f.api.commit(op),saved);assert.equal(f.api.snapshot().count,1);
+ saved.revision=99;assert.equal(f.api.receipt(op).revision,1);
+});
+test("atomic abort leaves no record or receipt, exact retry succeeds",()=>{
+ const f=commitFixture(),op=f.confirm();
+ assert.throws(()=>f.api.commit(op,{failBeforeSwap:true}),/abort/);
+ assert.deepEqual(f.api.snapshot(),{revision:0,count:0});assert.equal(f.api.receipt(op),null);
+ assert.equal(f.api.commit(op).status,"committed");
+});
+test("new operation with same meaning requires explicit duplicate review, not blanket rejection",()=>{
+ const f=commitFixture(),a=f.confirm();f.api.commit(a);
+ assert.equal(f.api.inspect(f.base.scope,f.base.normalized,f.base.duplicateKey).duplicate_warning,true);
+ assert.throws(()=>f.confirm(),/duplicate_review/);
+ const b=f.confirm({acknowledgedDuplicate:true});assert.notEqual(a.opId,b.opId);
+ f.api.commit(b);assert.equal(f.api.snapshot().count,2);
+ assert.equal(f.api.commit(a).revision,1);
+});
+test("competing confirmed operation needs fresh review after revision change",()=>{
+ const f=commitFixture(),a=f.confirm(),b=f.confirm({normalized:'{"value":2}',duplicateKey:"other"});
+ f.api.commit(a);assert.throws(()=>f.api.commit(b),/conflict/);
+ assert.equal(f.api.receipt(b),null);assert.equal(f.api.snapshot().count,1);
+});
+test("changed binding, cross-scope access and revoked permission fail even on replay",()=>{
+ const f=commitFixture(),op=f.confirm();f.api.commit(op);
+ for(const over of [{appId:"other"},{normalized:"changed"},{duplicateKey:"changed"},{revision:9},{scope:"scope-b"}]){
+  assert.throws(()=>f.api.commit({...op,...over}));
+  assert.throws(()=>f.api.receipt({...op,...over}));
+ }
+ f.deny();assert.throws(()=>f.api.commit(op),/denied/);assert.throws(()=>f.api.receipt(op),/denied/);
+});
+test("cancelled or expired operation cannot produce a receipt",()=>{
+ const f=commitFixture(),a=f.confirm();f.api.cancel(a);
+ assert.throws(()=>f.api.commit(a),/not_pending/);assert.equal(f.api.receipt(a),null);
+ const b=f.confirm();f.advance(1000);assert.throws(()=>f.api.commit(b),/expired/);
+ assert.equal(f.api.snapshot().count,0);
+});
