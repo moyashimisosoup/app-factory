@@ -112,3 +112,63 @@ class RepairTests(unittest.TestCase):
         with self.assertRaises(OSError):
             self.repair()
         self.preserved()
+
+    def receipt_source(self):
+        import shutil
+        source = self.base / "verified-source"
+        shutil.copytree(self.folder, source)
+        return source, core.digest_file(source / "receipt.json")
+
+    def restore_receipt(self, source, pin, **options):
+        from windows_receipt_recovery import restore_receipt
+        p = self.b[0]
+        args = dict(accepted_receipt_sha256=pin, confirm=True)
+        args.update(options)
+        return restore_receipt(self.root, p, source, **args)
+
+    def test_receipt_only_restore_missing_and_corrupt(self):
+        source, pin = self.receipt_source()
+        dst = self.folder / "receipt.json"
+        for damage in ("missing", "corrupt"):
+            if damage == "missing":
+                dst.unlink()
+            else:
+                dst.write_bytes(b"{broken")
+            self.assertEqual(self.restore_receipt(source, pin)["status"], "receipt_restored")
+            self.assertEqual(core.digest_file(dst), pin)
+            self.assertEqual(self.restore_receipt(source, pin)["status"], "already_intact")
+            self.preserved()
+
+    def test_receipt_recovery_requires_original_pin_and_confirm(self):
+        source, pin = self.receipt_source()
+        dst = self.folder / "receipt.json"
+        dst.write_bytes(b"broken")
+        for supplied, options in (("0"*64, {}), (pin, {"confirm": False})):
+            with self.assertRaises(w.ValidationError):
+                self.restore_receipt(source, supplied, **options)
+            self.assertEqual(dst.read_bytes(), b"broken")
+        self.preserved()
+
+    def test_receipt_recovery_refuses_changed_payload_or_unknown_path(self):
+        source, pin = self.receipt_source()
+        dst = self.folder / "receipt.json"
+        dst.unlink()
+        self.exe.write_bytes(b"changed")
+        with self.assertRaises(w.ValidationError):
+            self.restore_receipt(source, pin)
+        self.assertFalse(dst.exists())
+        self.exe.write_bytes(b"0.2.0")
+        (self.folder / "unknown").mkdir()
+        with self.assertRaises(w.ValidationError):
+            self.restore_receipt(source, pin)
+        self.assertFalse(dst.exists())
+        self.preserved()
+
+    def test_receipt_recovery_refuses_parseable_competing_receipt(self):
+        source, pin = self.receipt_source()
+        dst = self.folder / "receipt.json"
+        dst.write_bytes(b'{"other":true}')
+        with self.assertRaisesRegex(w.ValidationError, "manual review"):
+            self.restore_receipt(source, pin)
+        self.assertEqual(dst.read_bytes(), b'{"other":true}')
+        self.preserved()
