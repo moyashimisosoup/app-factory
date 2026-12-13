@@ -226,3 +226,5 @@ E3b [置換比較CI](https://github.com/moyashimisosoup/app-factory/actions/runs
 新規独立評価のdraft-controller.mjsは単一ローカルslot、raw・scope・revision・期限の照合、再確認、取消、失効、clone隔離を扱う。accepted_for_appはappへ渡す確定候補であり保存成功ではない。外部AIが呼ぶtoolではない。同期validateのみ、実auth・ハッシュ・永続receipt・同時実行はapp側。再送はappの永続操作ID/receipt契約が別途必要。
 aggregate-projector.mjsは信頼済app設定による明示選択・表示許可・単位・分母・null・小標本抑止。非表示時は集計を呼ばず、出力allowlist、任意メモ/個票を含めない。期間7/30/90日はAPP-038型合成候補で全appへの強制ではない。APP-040の非気象定時件数は別投影であり、気象ゲート解除ではない。小標本抑止だけでは差分照会等による再識別防止にならない。実共有の同意/受領先/期間は別UI検収。
 両moduleはFactory内の新規評価コード、既存appからコピーなし。権利未決定につき恒久採用・再配布なし。Experimental維持。
+
+E3c確認境界の追加条件：UIから受け取るshown_previewをprepare時の信頼済みpreviewのJSON表現と照合し、表示候補変更を拒否する。UI実際の描画や悪意ある同一processを証明するものではない。固定版アプリのtrusted adapterとの結合時には正規化・同意表示と実保存transactionを別検収。

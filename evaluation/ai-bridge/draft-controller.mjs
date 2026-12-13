@@ -9,15 +9,15 @@ const clone=x=>structuredClone(x);
 export function createDraftController({validate,authorize,clock=()=>Date.now(),newId=()=>crypto.randomUUID(),ttlMs=300000}){
  need(typeof validate==="function"&&typeof authorize==="function"&&typeof clock==="function"&&typeof newId==="function","policy");
  need(Number.isSafeInteger(ttlMs)&&ttlMs>=1000&&ttlMs<=600000,"policy");
- let pending=null,generation=0,lastClock=null;
+ let pending=null,lastClock=null;
  function time(){
   const t=clock();
   need(Number.isSafeInteger(t)&&t>=0,"clock");
-  if(lastClock!==null&&t<lastClock){pending=null;generation++;lastClock=t;throw new BoundaryError("clock_regression")}
+  if(lastClock!==null&&t<lastClock){pending=null;lastClock=t;throw new BoundaryError("clock_regression")}
   lastClock=t;return t;
  }
  function allowed(c,action){need(contextOk(c)&&authorize(c.scope,action)===true,"denied")}
- function cancel(){pending=null;generation++}
+ function cancel(){pending=null}
  function prepare(raw,c){
   cancel();allowed(c,"prepare");const t=time();
   need(typeof raw==="string"&&raw.length<=65536&&new TextEncoder().encode(raw).length<=65536,"size");
@@ -28,16 +28,18 @@ export function createDraftController({validate,authorize,clock=()=>Date.now(),n
   need(preview!==null&&typeof preview==="object"&&!Array.isArray(preview),"validator_contract");
   if(result.status==="needs_review")return {status:"needs_review",issues:clone(result.issues??[]),preview};
   const id=newId();need(text(id,128)&&Number.isSafeInteger(t+ttlMs),"policy");
-  pending={generation,id,raw,scope:c.scope,revision:c.revision,preview,expires:t+ttlMs};
+  const shown=JSON.stringify(preview);
+  pending={id,raw,scope:c.scope,revision:c.revision,preview,shown,expires:t+ttlMs};
   return {status:"ready_for_review",draft_id:id,preview:clone(preview),expires:pending.expires};
  }
- function accept({draft_id,raw,scope,revision}){
+ function accept({draft_id,raw,scope,revision,shown_preview}){
   const d=pending;
   // A click can only consume the current slot once. Any attempted confirmation
   // invalidates the slot, including stale, denied and mismatching requests.
   cancel();allowed({scope,revision},"accept");const t=time();
   need(d&&d.id===draft_id&&d.raw===raw&&d.scope===scope&&d.revision===revision,"stale_or_changed");
   need(t<d.expires,"expired");
+  need(shown_preview!==undefined&&JSON.stringify(shown_preview)===d.shown,"preview_changed");
   // This is a snapshot for the app's trusted editor/store, NOT a commit.
   // App must revalidate authorization, revision, semantics and idempotency
   // inside its durable transaction; do not display a saved status here.

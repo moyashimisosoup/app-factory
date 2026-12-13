@@ -8,14 +8,15 @@ function fixture(){
  const ctx={scope:"synthetic-a",revision:"r1"},raw='{"value":1}';
  const controller=createDraftController({clock:()=>now,newId:()=>"draft-"+(++n),authorize:(s)=>allow&&s===ctx.scope,
   validate:raw=>{const p=parseCandidate(raw);return p.value===null?{status:"needs_review",issues:["value"],preview:{value:null}}:{status:"ready_for_review",preview:{value:p.value}}}});
- const accept=(d,over={})=>controller.accept({draft_id:d.draft_id,raw,...ctx,...over});
+ const accept=(d,over={})=>controller.accept({draft_id:d.draft_id,shown_preview:d.preview,raw,...ctx,...over});
  return {controller,ctx,raw,accept,advance:t=>now+=t,deny:()=>allow=false};
 }
 test("acceptance is one-shot, isolated snapshot, never commit",()=>{
  const f=fixture(),d=f.controller.prepare(f.raw,f.ctx);
- d.preview.value=99;
- const a=f.accept(d);assert.equal(a.status,"accepted_for_app");assert.equal(a.preview.value,1);
- assert.equal(a.expected_revision,"r1");assert.throws(()=>f.accept(d));
+ d.preview.value=99;assert.throws(()=>f.accept(d),/preview_changed/);
+ const fresh=f.controller.prepare(f.raw,f.ctx);
+ const a=f.accept(fresh);assert.equal(a.status,"accepted_for_app");assert.equal(a.preview.value,1);
+ assert.equal(a.expected_revision,"r1");assert.throws(()=>f.accept(fresh));
  assert.ok(!Object.hasOwn(a,"receipt"));
 });
 test("cancel and replacement invalidate old slot",()=>{
