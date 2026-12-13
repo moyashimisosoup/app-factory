@@ -32,8 +32,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Verify isolated AI Bridge JavaScript boundary
-        run: node --test evaluation/ai-bridge/boundary.test.mjs evaluation/ai-bridge/controllers.test.mjs
+      - name: Verify isolated AI Bridge JavaScript contracts
+        run: node --test evaluation/ai-bridge/boundary.test.mjs evaluation/ai-bridge/controllers.test.mjs evaluation/ai-bridge/commit-receipt.test.mjs
       - name: Verify AI Bridge ES module in real Chrome (synthetic loopback)
         run: python3 scripts/verify_ai_bridge_browser.py
       - name: Render test starter without changing any repository

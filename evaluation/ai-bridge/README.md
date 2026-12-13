@@ -57,3 +57,48 @@ new license grant or redistribution authorization. Persistent shared-module adop
 remains blocked on an explicit rights decision. No runtime network fetch is proposed.
 
 E3c: draft-controller.mjs models one ephemeral local acceptance slot; no storage or receipt. aggregate-projector.mjs models explicitly selected precomputed aggregates with allowlisted metrics, unit/denominator and small-sample suppression. Synthetic tests: node --test evaluation/ai-bridge/controllers.test.mjs. Trusted UI and app-owned authorization/transaction are required; no production adoption or license grant.
+
+## Commit & Receipt synthetic evaluation
+
+The trusted UI passes `confirmationScope(context)` to the draft controller on
+prepare and accept. The binding encodes the app, actor and scope within the
+draft controller's 128-character limit. The UI passes the acceptance snapshot
+directly to `confirm`. Confirmation saves an app-generated operation ID and
+the reviewed snapshot for five minutes. It returns an operation reference for
+the app to retain through reload. The app must derive actor and scope from its
+trusted session, and invalidate uncommitted confirmations when consent is revoked.
+
+`commit` accepts the operation ID and its bound draft ID. The stored snapshot
+is the input to the existing writer. The transaction checks the current
+revision and permission, then saves the record and versioned receipt together.
+Only a completed transaction yields a confirmed save. An interrupted or
+uncertain response can be reconciled through authorized `getReceipt` or retry
+with the same reference. A committed retry returns the original receipt even
+after expiry or a subsequent write. Cancelled and committed references remain
+reserved. A fresh confirmation of equivalent content yields an advisory
+`duplicateWarning` before the write. The UI can show the warning and let the
+user proceed or cancel the confirmed operation. Commit rechecks the warning
+and includes it in the receipt. The operation ID is independent of content similarity.
+
+The transaction adapter scopes operation lookups to the app, actor and scope.
+It must serialize with all writers of the target data, including the ordinary
+UI, and resolve only after the storage commit. It exposes `getOperation`,
+`getOperationForDraft`, `putOperation`, `getRevision`, `hasSimilarContent`
+and `writeRecord` within that boundary. The existing writer owns domain
+validation and the expected/next revision transition. Any adapter exception
+before commit rolls back both record and receipt. Retention and backup must
+preserve receipt-to-operation bindings for the supported retry window, and
+remove expired draft payloads under the app's own retention policy.
+
+- APP-040 can use the existing IndexedDB record/receipt transaction and
+  revision check. The app's current same-content rejection needs its own
+  acceptance decision before an advisory warning is enabled.
+- APP-038 can use the existing serialized local writer. Its isolated SYNC
+  provides a separate CAS/revision and receipt reference. Cross-storage commits
+  need an explicit atomicity design before either path can promise this contract.
+- The fixture uses a serialized in-memory transaction and fresh bridge
+  instances to model a reload. Browser/database durability, real identity and
+  consent, and the two app integrations require separate acceptance.
+
+Run `node --test evaluation/ai-bridge/commit-receipt.test.mjs` from the
+Factory root. The fixture uses synthetic records exclusively.

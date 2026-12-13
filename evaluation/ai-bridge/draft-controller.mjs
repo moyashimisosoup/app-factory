@@ -43,7 +43,7 @@ export function createDraftController({validate,authorize,clock=()=>Date.now(),n
   // This is a snapshot for the app's trusted editor/store, NOT a commit.
   // App must revalidate authorization, revision, semantics and idempotency
   // inside its durable transaction; do not display a saved status here.
-  return {status:"accepted_for_app",draft_id:d.id,expected_revision:d.revision,preview:clone(d.preview)};
+  return {status:"accepted_for_app",draft_id:d.id,expected_revision:d.revision,scope:d.scope,preview:clone(d.preview)};
  }
  return Object.freeze({prepare,accept,cancel});
 }
