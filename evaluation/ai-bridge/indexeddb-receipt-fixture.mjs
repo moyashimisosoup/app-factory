@@ -15,7 +15,7 @@ export async function openReceiptFixture({name,appId,authorize,clock=()=>Date.no
  };
  const db=await req(opening);
  db.onversionchange=()=>db.close();
- let pending=null;
+ let pending=null,generation=0;
  const allow=(s,a)=>need(typeof s==="string"&&authorize(s,a)===true,"denied");
  function tx(mode,work){
   return new Promise((resolve,reject)=>{
@@ -41,9 +41,9 @@ export async function openReceiptFixture({name,appId,authorize,clock=()=>Date.no
   });
  }
  async function confirm({scope,normalized,duplicateKey,revision,acknowledgedDuplicate=false,ttlMs=300000}){
-  pending=null;allow(scope,"confirm");
+  pending=null;const ticket=++generation;allow(scope,"confirm");
   const preview=await inspect(scope,normalized,duplicateKey);
-  allow(scope,"confirm");
+  allow(scope,"confirm");need(ticket===generation,"superseded");
   need(preview.revision===revision,"conflict");
   need(!preview.duplicate_warning||acknowledgedDuplicate===true,"duplicate_review");
   const t=clock(),opId=newId();
@@ -51,7 +51,7 @@ export async function openReceiptFixture({name,appId,authorize,clock=()=>Date.no
   pending={appId,scope,normalized,duplicateKey,revision,opId,issuedAt:t,expires:t+ttlMs};
   return structuredClone(pending);
  }
- function cancel(){pending=null}
+ function cancel(){++generation;pending=null}
  async function receipt(binding){
   const b=structuredClone(binding);
   allow(b.scope,"receipt");need(b.appId===appId,"identity");
@@ -90,5 +90,5 @@ export async function openReceiptFixture({name,appId,authorize,clock=()=>Date.no
  async function snapshot(){
   return tx("readonly",async(m,r,s)=>({revision:(await meta(m)).revision,records:await req(r.count()),receipts:await req(s.count())}));
  }
- return Object.freeze({inspect,confirm,cancel,commit,receipt,snapshot,close:()=>{pending=null;db.close()}});
+ return Object.freeze({inspect,confirm,cancel,commit,receipt,snapshot,close:()=>{cancel();db.close()}});
 }
