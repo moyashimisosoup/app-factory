@@ -52,6 +52,12 @@ def main():
             a=build("0.1.0");b=build("0.2.0");bad=build("0.3.0",False)
             apply(a);assert invoke(p,"launch")=="0.1.0"
             apply(b);assert invoke(p,"launch")=="0.2.0"
+            # Run a fresh worker process against a damaged installed executable.
+            (managed/"versions"/"0.2.0"/p["exe"]).write_bytes(b"damaged")
+            invoke(p,"launch",expected=2)
+            profile,m,z,d=b
+            result=json.loads(invoke(profile,"repair","--manifest",m,"--archive",z,"--trusted-manifest-sha256",d,"--confirm"))
+            assert result["restored_files"]==1 and invoke(p,"launch")=="0.2.0"
             invoke(p,"rollback","--confirm");assert invoke(p,"launch")=="0.1.0"
             apply(bad,expected=2);assert invoke(p,"launch")=="0.1.0"
             invoke(p,"recover","--confirm")

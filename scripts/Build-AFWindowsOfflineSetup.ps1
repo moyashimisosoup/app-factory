@@ -13,7 +13,8 @@ param(
  [Parameter(Mandatory=$true)][ValidatePattern('^[a-fA-F0-9]{40}$')][string]$CertificateThumbprint,
  [Parameter(Mandatory=$true)][string]$OutputDirectory,
  [Parameter(Mandatory=$true)][switch]$OwnReviewedBuild,
- [Parameter(Mandatory=$true)][switch]$ToolRightsReviewed
+ [Parameter(Mandatory=$true)][switch]$ToolRightsReviewed,
+ [switch]$IncludeMaintenanceSetup
 )
 $ErrorActionPreference='Stop'
 if ($env:OS -ne 'Windows_NT' -or !$OwnReviewedBuild -or !$ToolRightsReviewed) { throw 'Reviewed own build and tool rights required' }
@@ -103,6 +104,16 @@ foreach($name in $runtimeNames){
 $mit=Plain (Join-Path $PSScriptRoot '..\LICENSES\AF-WINDOWS-MIT.txt') $false
 [IO.File]::Copy($mit,(Join-Path $bundle 'AF-WINDOWS-MIT.txt'),$false)
 $names=@($runtimeNames)+@('app-dist.json','dependency-notice.txt','AF-WINDOWS-MIT.txt')
+if ($IncludeMaintenanceSetup) {
+    $ident=@{}
+    foreach($key in @('app_id','installer_guid','exe','architecture','channel','data_schema','rollback_policy','signing_policy')) {
+        $ident[$key]=$profileData.$key
+    }
+    $fixedHashes=@{}
+    foreach($name in $names) { $fixedHashes[$name]=Hash (Join-Path $bundle $name) }
+    Json (Join-Path $bundle 'af-runtime-receipt.json') @{schema_version=1;identity=$ident;version=$version;files=$fixedHashes}
+    $names+='af-runtime-receipt.json'
+}
 foreach($name in @('manifest.json','manifest.p7s',"$app-update.zip")){
     $src=Join-Path $payloadOut ('package\'+$name)
     $entry=$receipt.files|Where-Object {$_.name -ceq $name}
@@ -126,6 +137,13 @@ $finalSetup=Join-Path $out 'setup-signed'
 New-Item -ItemType Directory -Path $rawSetup,$finalSetup | Out-Null
 & $iscc "/DPublishDir=$bundle" "/DOutputDirPath=$rawSetup" "/DSetupIconPath=$localIcon" $iss | Out-Host
 if ($LASTEXITCODE -ne 0) { throw 'Setup compile failed' }
+if ($IncludeMaintenanceSetup) {
+    $maintenanceIss=Join-Path $out 'maintenance.iss'
+    & $python "$PSScriptRoot\render_windows_maintenance_setup.py" $setupProfile $maintenanceIss --build-root $bundle --allowlist $allow --bootstrap-sha256 $digest
+    if ($LASTEXITCODE -ne 0) { throw 'Maintenance render failed' }
+    & $iscc "/DPublishDir=$bundle" "/DOutputDirPath=$rawSetup" "/DSetupIconPath=$localIcon" $maintenanceIss | Out-Host
+    if ($LASTEXITCODE -ne 0) { throw 'Maintenance compile failed' }
+}
 foreach($entry in $before){ if ((Hash (Join-Path $bundle $entry.name)) -ne $entry.sha256) { throw 'Bundled bytes changed' } }
 $setupName="$app-Setup.exe"
 $rawExe=Join-Path $rawSetup $setupName
@@ -134,6 +152,30 @@ $signedResult=& "$PSScriptRoot\Sign-AFLocalExecutableCopy.ps1" -InputFile $rawEx
 if ($signedResult.Redistribute -or $signedResult.Scope -ne 'LocalEvaluationOnly' -or $signedResult.SignerThumbprint -ne $CertificateThumbprint -or (Hash $finalExe) -ne $signedResult.OutputSha256) { throw 'Final Setup signing mismatch' }
 foreach($j in 0..3){if ((Hash $destinations[$j]) -ne $inputs[$j].sha -or (Hash $inputs[$j].path) -ne $inputs[$j].sha) {throw 'Reviewed inputs changed'}}
 $record=[ordered]@{schema_version=1;app_id=$app;version=$version;mode='local-offline-evaluation';production_eligible=$false;publication_authorized=$false;setup=@{name=$setupName;path=$finalExe;size=(Get-Item -LiteralPath $finalExe).Length;sha256=(Hash $finalExe)};manifest_sha256=$digest;signer_thumbprint=$CertificateThumbprint;bundled_files=$before;dependency_notice_sha256=$DependencyNoticeSha256.ToLowerInvariant()}
+if ($IncludeMaintenanceSetup) {
+    $maintenanceName="$app-Maintenance.exe"
+    $rawMaintenance=Join-Path $rawSetup $maintenanceName
+    $finalMaintenance=Join-Path $finalSetup $maintenanceName
+    $mr=& "$PSScriptRoot\Sign-AFLocalExecutableCopy.ps1" -InputFile $rawMaintenance -ExpectedSha256 (Hash $rawMaintenance) -CertificateThumbprint $CertificateThumbprint -OutputFile $finalMaintenance -OwnReviewedArtifact -Confirm:$false
+    if ($mr.Redistribute -or $mr.Scope -ne 'LocalEvaluationOnly' -or $mr.SignerThumbprint -ne $CertificateThumbprint -or (Hash $finalMaintenance) -ne $mr.OutputSha256) { throw 'Maintenance signing mismatch' }
+    $record['maintenance_setup']=@{name=$maintenanceName;path=$finalMaintenance;size=(Get-Item -LiteralPath $finalMaintenance).Length;sha256=(Hash $finalMaintenance)}
+    $record['install_setup']=$record['setup']
+    $entryIss=Join-Path $out 'unified.iss'
+    & $python "$PSScriptRoot\render_windows_unified_setup.py" $localProfile $entryIss --child-root $finalSetup --install-sha256 $record.install_setup.sha256 --maintenance-sha256 $record.maintenance_setup.sha256
+    if ($LASTEXITCODE -ne 0) { throw 'Unified Setup render failed' }
+    $entryRaw=Join-Path $out 'unified-raw'
+    $entrySigned=Join-Path $out 'unified-signed'
+    New-Item -ItemType Directory -Path $entryRaw,$entrySigned | Out-Null
+    & $iscc "/DChildDir=$finalSetup" "/DOutputDirPath=$entryRaw" "/DSetupIconPath=$localIcon" $entryIss | Out-Host
+    if ($LASTEXITCODE -ne 0) { throw 'Unified Setup compile failed' }
+    if ((Hash $finalExe) -ne $record.install_setup.sha256 -or (Hash $finalMaintenance) -ne $record.maintenance_setup.sha256) { throw 'Embedded children changed' }
+    $entryExe=Join-Path $entryRaw $setupName
+    $entryFinal=Join-Path $entrySigned $setupName
+    $ur=& "$PSScriptRoot\Sign-AFLocalExecutableCopy.ps1" -InputFile $entryExe -ExpectedSha256 (Hash $entryExe) -CertificateThumbprint $CertificateThumbprint -OutputFile $entryFinal -OwnReviewedArtifact -Confirm:$false
+    if ($ur.Redistribute -or $ur.Scope -ne 'LocalEvaluationOnly' -or $ur.SignerThumbprint -ne $CertificateThumbprint -or (Hash $entryFinal) -ne $ur.OutputSha256) { throw 'Unified Setup signing mismatch' }
+    $record['setup']=@{name=$setupName;path=$entryFinal;size=(Get-Item -LiteralPath $entryFinal).Length;sha256=(Hash $entryFinal)}
+    $record['entry_mode']='unified-offline'
+}
 $recordPath=Join-Path $out 'offline-setup-receipt.json'
 Json $recordPath $record
 Write-Output $recordPath
