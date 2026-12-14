@@ -172,3 +172,63 @@ class RepairTests(unittest.TestCase):
             self.restore_receipt(source, pin)
         self.assertEqual(dst.read_bytes(), b'{"other":true}')
         self.preserved()
+
+    def test_external_pin_capture_then_recover(self):
+        import windows_receipt_evidence as evidence
+        source, original_pin = self.receipt_source()
+        directory = self.base / "offline-evidence"
+        directory.mkdir()
+        manifest_pin = self.b[3]
+        p = self.b[0]
+        captured = evidence.capture(self.root, p, source, directory,
+                                    trusted_manifest_sha256=manifest_pin, confirm=True)
+        self.assertEqual(captured["receipt_sha256"], original_pin)
+        path = directory / "receipt-pin-0.2.0.json"
+        original_bytes = path.read_bytes()
+        self.assertEqual(evidence.capture(self.root, p, source, directory,
+                                          trusted_manifest_sha256=manifest_pin, confirm=True), captured)
+        self.assertEqual(path.read_bytes(), original_bytes)
+        (self.folder / "receipt.json").unlink()
+        pin = evidence.accepted_pin(self.root, p, directory, trusted_manifest_sha256=manifest_pin)
+        self.assertEqual(self.restore_receipt(source, pin)["status"], "receipt_restored")
+        self.preserved()
+
+    def test_evidence_refuses_missing_original_or_wrong_manifest(self):
+        import windows_receipt_evidence as evidence
+        source, _ = self.receipt_source()
+        directory = self.base / "offline-evidence"
+        directory.mkdir()
+        p, _, _, manifest_pin = self.b
+        with self.assertRaises(w.ValidationError):
+            evidence.capture(self.root, p, source, directory,
+                             trusted_manifest_sha256="0"*64, confirm=True)
+        self.assertEqual(list(directory.iterdir()), [])
+        with self.assertRaises(w.ValidationError):
+            evidence.capture(self.root, p, source, self.root,
+                             trusted_manifest_sha256=manifest_pin, confirm=True)
+        (self.folder / "receipt.json").unlink()
+        with self.assertRaises(OSError):
+            evidence.capture(self.root, p, source, directory,
+                             trusted_manifest_sha256=manifest_pin, confirm=True)
+        self.assertEqual(list(directory.iterdir()), [])
+        self.preserved()
+
+    def test_evidence_conflict_never_overwrites(self):
+        import windows_receipt_evidence as evidence
+        source, _ = self.receipt_source()
+        directory = self.base / "offline-evidence"
+        directory.mkdir()
+        p, _, _, manifest_pin = self.b
+        e = evidence.capture(self.root, p, source, directory,
+                             trusted_manifest_sha256=manifest_pin, confirm=True)
+        path = directory / "receipt-pin-0.2.0.json"
+        e["receipt_sha256"] = "0"*64
+        path.write_text(json.dumps(e), encoding="utf-8")
+        prior = path.read_bytes()
+        with self.assertRaisesRegex(w.ValidationError, "Conflicting prior"):
+            evidence.capture(self.root, p, source, directory,
+                             trusted_manifest_sha256=manifest_pin, confirm=True)
+        self.assertEqual(path.read_bytes(), prior)
+        with self.assertRaises(w.ValidationError):
+            evidence.accepted_pin(self.root, p, directory, trusted_manifest_sha256="0"*64)
+        self.preserved()
