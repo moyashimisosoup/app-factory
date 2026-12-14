@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AI Bridge draft envelope (experimental proposal)",
+  "description": "Untrusted candidate only. Payload must be validated against the app-owned pinned domain schema. Not a persisted record, permission, confirmation, or executable request.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract_version",
+    "app_id",
+    "schema_id",
+    "schema_version",
+    "operation",
+    "payload"
+  ],
+  "properties": {
+    "contract_version": {
+      "const": "0.1"
+    },
+    "app_id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{2,63}$"
+    },
+    "schema_id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9._-]{2,79}$"
+    },
+    "schema_version": {
+      "type": "string",
+      "pattern": "^[0-9]{1,4}\\.[0-9]{1,4}(\\.[0-9]{1,4})?$"
+    },
+    "operation": {
+      "const": "create_draft"
+    },
+    "payload": {
+      "type": "object",
+      "maxProperties": 64
+    }
+  }
+}
