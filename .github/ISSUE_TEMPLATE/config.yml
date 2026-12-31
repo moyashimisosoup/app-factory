@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: 申請内容を非公開にしたい方はこちら
+    url: https://github.com/moyashimisosoup/app-factory/blob/main/docs/QUICKSTART.md
+    about: 公開Issueに入力せず、本人がPrivateで作成する手順を確認します。

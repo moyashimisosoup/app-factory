@@ -111,9 +111,10 @@ class ApprovalLockTests(unittest.TestCase):
         self.assertIn(self.expected, api.call_args_list[1].args[3]["body"])
 
     @patch.object(app, "request_api")
-    def test_same_issue_and_same_slug_safe_retry(self, api):
+    def test_same_issue_and_same_slug_blocks_retry(self, api):
         api.return_value = (200, [self.bot])
-        app.ensure_approval_lock(self.data, self.issue, "test-issue-token")
+        with self.assertRaises(app.FactoryError):
+            app.ensure_approval_lock(self.data, self.issue, "test-issue-token")
         self.assertEqual(api.call_count, 1)
 
     @patch.object(app, "request_api")
@@ -167,13 +168,15 @@ class GitHubCalls(unittest.TestCase):
         req.side_effect = [
             (200, {"login": "moyashimisosoup"}),
             (404, None),
-            (201, {"full_name": "moyashimisosoup/sample-learning-tool",
+            (201, {"id": 123, "full_name": "moyashimisosoup/sample-learning-tool",
+                   "private": True, "html_url": "https://github.com/moyashimisosoup/sample-learning-tool"}),
+            (200, {"id": 123, "full_name": "moyashimisosoup/sample-learning-tool",
                    "private": True, "html_url": "https://github.com/moyashimisosoup/sample-learning-tool"}),
         ]
-        url, created = app.create_repository(self.payload, self.issue, "dummy-not-real")
+        url, created = app.create_repository(self.payload, self.issue, "dummy-not-real", before_post=lambda: None)
         self.assertTrue(created)
         self.assertTrue(url.endswith("sample-learning-tool"))
-        method, path, created_payload = req.call_args.args[1:]
+        method, path, created_payload = req.call_args_list[2].args[1:]
         self.assertEqual(method, "POST")
         self.assertEqual(path, "/user/repos")
         self.assertIs(created_payload["private"], True)
@@ -186,13 +189,15 @@ class GitHubCalls(unittest.TestCase):
         req.side_effect = [
             (200, {"login": "moyashimisosoup"}),
             (404, None),
-            (201, {"full_name": "moyashimisosoup/sample-learning-tool",
+            (201, {"id": 123, "full_name": "moyashimisosoup/sample-learning-tool",
+                   "private": False, "html_url": "https://github.com/moyashimisosoup/sample-learning-tool"}),
+            (200, {"id": 123, "full_name": "moyashimisosoup/sample-learning-tool",
                    "private": False, "html_url": "https://github.com/moyashimisosoup/sample-learning-tool"}),
         ]
-        url, created = app.create_repository(public, self.issue, "dummy-not-real")
+        url, created = app.create_repository(public, self.issue, "dummy-not-real", before_post=lambda: None)
         self.assertTrue(created)
         self.assertEqual(url, "https://github.com/moyashimisosoup/sample-learning-tool")
-        self.assertIs(req.call_args.args[3]["private"], False)
+        self.assertIs(req.call_args_list[2].args[3]["private"], False)
 
     @patch.object(app, "request_api")
     def test_reject_wrong_visibility_response(self, req):
@@ -203,7 +208,7 @@ class GitHubCalls(unittest.TestCase):
             (201, {"full_name": "moyashimisosoup/sample-learning-tool", "private": True}),
         ]
         with self.assertRaisesRegex(app.FactoryError, "visibility"):
-            app.create_repository(public, self.issue, "dummy-not-real")
+            app.create_repository(public, self.issue, "dummy-not-real", before_post=lambda: None)
 
     @patch.object(app, "request_api")
     def test_public_safe_retry(self, req):
@@ -213,7 +218,7 @@ class GitHubCalls(unittest.TestCase):
             (200, {"full_name": "moyashimisosoup/sample-learning-tool", "private": False, "homepage": "https://github.com/moyashimisosoup/app-factory/issues/42",
                    "html_url": "https://github.com/moyashimisosoup/sample-learning-tool"}),
         ]
-        _, created = app.create_repository(public, self.issue, "dummy-not-real")
+        _, created = app.create_repository(public, self.issue, "dummy-not-real", before_post=lambda: None)
         self.assertFalse(created)
         self.assertEqual(req.call_count, 2)
 
@@ -224,7 +229,7 @@ class GitHubCalls(unittest.TestCase):
             (200, {"private": True, "homepage": "https://example.com/not-the-issue"}),
         ]
         with self.assertRaises(app.FactoryError):
-            app.create_repository(self.payload, self.issue, "dummy-not-real")
+            app.create_repository(self.payload, self.issue, "dummy-not-real", before_post=lambda: None)
         self.assertEqual(req.call_count, 2)
 
     @patch.object(app, "request_api")
@@ -235,7 +240,7 @@ class GitHubCalls(unittest.TestCase):
                    "homepage": "https://github.com/moyashimisosoup/app-factory/issues/42",
                    "html_url": "https://github.com/moyashimisosoup/sample-learning-tool"}),
         ]
-        _, created = app.create_repository(self.payload, self.issue, "dummy-not-real")
+        _, created = app.create_repository(self.payload, self.issue, "dummy-not-real", before_post=lambda: None)
         self.assertFalse(created)
         self.assertEqual(req.call_count, 2)
 
@@ -243,12 +248,12 @@ class GitHubCalls(unittest.TestCase):
     def test_wrong_account_never_creates(self, req):
         req.return_value = (200, {"login": "yama-books"})
         with self.assertRaises(app.FactoryError):
-            app.create_repository(self.payload, self.issue, "dummy-not-real")
+            app.create_repository(self.payload, self.issue, "dummy-not-real", before_post=lambda: None)
         self.assertEqual(req.call_count, 1)
 
     def test_missing_credentials_fail_closed(self):
         with self.assertRaises(app.FactoryError):
-            app.create_repository(self.payload, self.issue, "")
+            app.create_repository(self.payload, self.issue, "", before_post=lambda: None)
 
 
 
@@ -308,10 +313,12 @@ class TargetOwnerTests(unittest.TestCase):
         api.side_effect = [
             (200, {"login": "yama-books"}),
             (404, None),
-            (201, {"full_name": "yama-books/sample-learning-tool", "private": False,
+            (201, {"id": 123, "full_name": "yama-books/sample-learning-tool", "private": False,
+                   "html_url": "https://github.com/yama-books/sample-learning-tool"}),
+            (200, {"id": 123, "full_name": "yama-books/sample-learning-tool", "private": False,
                    "html_url": "https://github.com/yama-books/sample-learning-tool"}),
         ]
-        url, created = app.create_repository(v, 42, "yama-owner-credential")
+        url, created = app.create_repository(v, 42, "yama-owner-credential", before_post=lambda: None)
         self.assertTrue(created)
         self.assertEqual(url, "https://github.com/yama-books/sample-learning-tool")
         self.assertEqual(api.call_args_list[1].args[2], "/repos/yama-books/sample-learning-tool")
@@ -323,7 +330,7 @@ class TargetOwnerTests(unittest.TestCase):
                                    visibility="public", public_repo_ack=True))
         api.return_value = (200, {"login": "moyashimisosoup"})
         with self.assertRaisesRegex(app.FactoryError, "identity"):
-            app.create_repository(v, 42, "wrong-owner-token")
+            app.create_repository(v, 42, "wrong-owner-token", before_post=lambda: None)
         self.assertEqual(api.call_count, 1)
 
     @patch.object(app, "request_api")
@@ -337,7 +344,7 @@ class TargetOwnerTests(unittest.TestCase):
                    "html_url": "https://github.com/moyashimisosoup/sample-learning-tool"}),
         ]
         with self.assertRaisesRegex(app.FactoryError, "already exists"):
-            app.create_repository(v, 42, "yama-owner-credential")
+            app.create_repository(v, 42, "yama-owner-credential", before_post=lambda: None)
 
 if __name__ == "__main__":
     unittest.main()
