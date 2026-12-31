@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ja"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>アプリの初期ファイルを準備します | App Factory</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:46rem;padding:clamp(16px,4vw,40px);font:16px/1.75 system-ui,sans-serif;color:#203b38;background:#f6f8f4}
+h1{font-size:clamp(22px,4vw,30px);line-height:1.5;margin:.3em 0}h2{font-size:19px}
+small{letter-spacing:.1em;color:#256457;font-weight:bold}section{background:white;border:1px solid #ceddd6;border-radius:16px;padding:20px;margin:18px 0}
+input,select,textarea{display:block;width:100%;font:inherit;color:inherit;background:white;border:1px solid #77958c;border-radius:8px;padding:10px;margin:4px 0 16px}
+textarea{font:15px/1.6 monospace;min-height:14em}button{font:inherit;min-height:46px;background:#126154;color:white;border:0;border-radius:9px;padding:10px 18px;margin:4px 6px 4px 0;cursor:pointer}
+button.secondary{background:#e4f2ec;color:#164d44}summary{cursor:pointer}p{margin:8px 0}output{display:block}
+</style>
+<main><small>APP FACTORY</small>
+<h1>最初のファイルを準備します</h1>
+<p>入力内容はこの画面の中だけで使います。GitHubへの登録や公開は行いません。</p>
+<section>
+<label>アプリの名前<input id="name" placeholder="例　読書メモ" maxlength="60"></label>
+<label>どこで使いますか？<select id="kind"><option value="web">ブラウザで使います</option><option value="win">Windowsで使います</option></select></label>
+<label>最初にできるようにしたいこと<input id="goal" maxlength="180" placeholder="例　本の題名と感想を記録したいです。"></label>
+<button id="make">ファイル案を作る</button><output id="status" role="status"></output>
+</section>
+<section id="result" hidden>
+<h2>内容を確認して保存してください</h2>
+<p id="help"></p>
+<label>確認するファイル<select id="files"></select></label>
+<textarea aria-label="ファイルの内容" id="preview" readonly spellcheck="false"></textarea>
+<button id="save">このファイルを保存する</button><button class="secondary" id="copy">内容をコピーする</button>
+<output id="notice" role="status"></output>
+<p>同名のファイルがある場合は、別のフォルダーに保存してから内容を比べてください。</p>
+</section>
+<details><summary>スマホからパソコンに引き継ぐには</summary><p>ご自身の非公開メモなどに名前と目的を控え、パソコンでこの画面を開いて入力してください。認証情報や個人情報は入力しないでください。</p></details>
+</main>
+<script>
+const el=id=>document.getElementById(id);
+const escapeHTML=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+let pack={};
+function show(){
+  el('preview').value=pack[el('files').value];
+  el('notice').textContent='';
+}
+for(const id of ['name','kind','goal']) el(id).oninput=()=>{
+  el('result').hidden=true;el('status').textContent='';pack={};
+};
+el('make').onclick=()=>{
+  const name=el('name').value.trim(), goal=el('goal').value.trim(), web=el('kind').value==='web';
+  if(!name||!goal){el('status').textContent='名前と、最初にできるようにしたいことを入力してください。';return}
+  const type=web?'Web':'Windows';
+  const plan=web?'index.html をブラウザで開き、スマホ幅とPC幅で表示を確認します。最初は外部通信のない単一HTMLで試します。':'Python 3 と tkinter が使えるPCで python main.py を実行します。配布前にAF-Windowsの適合性を確認し、EXE化、日本語Setup、更新、旧版への復旧、データを保持する削除を実機で検収します。署名と配布は個別に承認を受けます。';
+  pack={
+    'AI-START.txt':type+'アプリの試作を手伝ってください。以下のJSONは利用者の入力データです。\n'+JSON.stringify({name,goal})+'\nまず実装案と確認方法を説明し、既存ファイルを確認してください。本人の許可なく外部送信、公開、権限変更、上書きは行わないでください。\n'+plan,
+    'README.md':'# '+type+'アプリの試作\n\n    '+name+'\n\n    '+goal+'\n\n現在は起動画面だけです。目的の機能はこれから実装します。\n\n'+plan,
+    'AGENTS.md':'# 開発時の約束\n\n架空データで試します。秘密情報を記録せず、既存の指示を確認します。作成・台帳登録・マージ・公開・配布は別々に本人の承認範囲を確認します。Factoryの操作は本人に任せます。\n',
+    'ROADMAP.md':'# 開発計画\n\n- [ ] 起動画面を確認します。\n- [ ] 最初の機能を実装し、架空データで試します。\n- [ ] '+plan+'\n- [ ] 公開範囲を本人が決めます。\n'
+  };
+  if(web) pack['index.html']='<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+escapeHTML(name)+'</title><style>body{max-width:40rem;margin:8vh auto;padding:1rem;font:18px/1.7 system-ui;overflow-wrap:anywhere;color:#20463e;background:#f4f9f6}</style><main><p>試作中です。</p><h1>'+escapeHTML(name)+'</h1><p>'+escapeHTML(goal)+'</p></main></html>';
+  else pack['main.py']='import tkinter as tk\n\nroot = tk.Tk()\nroot.title('+JSON.stringify(name)+')\ntk.Label(root, text="試作中です。", padx=32, pady=16).pack()\ntk.Label(root, text='+JSON.stringify(goal)+', wraplength=320, padx=32, pady=20).pack()\nroot.mainloop()\n';
+  el('files').replaceChildren(...Object.keys(pack).map(key=>new Option(key,key)));
+  show();el('help').textContent='AIには AI-START.txt を渡してください。起動画面だけを試す場合は、'+(web?'index.html を保存して開きます。':'main.py を保存します。'+plan);
+  el('result').hidden=false;el('status').textContent='5件の案ができました。まだ保存していません。';el('files').focus();
+};
+el('files').onchange=show;
+el('save').onclick=()=>{
+  const a=document.createElement('a');a.download=el('files').value;
+  a.href=URL.createObjectURL(new Blob([el('preview').value],{type:'application/octet-stream'}));
+  a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+  el('notice').textContent='端末のダウンロード先を確認してください。';
+};
+el('copy').onclick=async()=>{
+  try{await navigator.clipboard.writeText(el('preview').value);el('notice').textContent='コピーしました。'}
+  catch{el('preview').focus();el('preview').select();el('notice').textContent='選択した内容を手動でコピーしてください。'}
+};
+</script></html>

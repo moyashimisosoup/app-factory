@@ -4,6 +4,10 @@
 
 > **重要:** ここは公開リポジトリです。Issueのタイトル、本文、コメント、Actionsログは誰でも閲覧できます。非公開のアイデア、学校関係の情報、個人情報、アクセストークン、会話URLなどは**絶対に入力しないでください**。公開できない申請は、このIssueを使わずに非公開チャット内で検討してください。
 
+[始め方とAIに渡す文章](docs/QUICKSTART.md) · [初期ファイルを準備する（HTMLを保存して開きます）](docs/starter.html) · [改修設計と検収条件](docs/FACTORY_REVISION.md)
+
+公開できない案件は[非公開での手動作成](docs/QUICKSTART.md)を選んでください。本家は承認ラベルで作成を開始します。処理中に取り消す場合はラベルを外し、必ず作成結果を確認してください。
+
 ## 初回本番疎通の結果（2026-10-17 JST）
 
 **GitHub Actions経由でPrivateリポジトリ1件の生成に成功。** [承認済みIssue #4](https://github.com/moyashimisosoup/app-factory/issues/4) → [Actions実行 #39026244548：success](https://github.com/moyashimisosoup/app-factory/actions/runs/39026244548) → 認証されたGitHub接続から作成先の**実在・Visibility Private・main/README**を確認。公開Issueには作成先PrivateリポジトリのURLを投稿していない。
