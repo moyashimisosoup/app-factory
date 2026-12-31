@@ -15,7 +15,7 @@ import sys
 from dataclasses import dataclass
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote
-from urllib.request import Request, urlopen
+from urllib.request import Request, HTTPRedirectHandler, build_opener
 
 OWNER = "moyashimisosoup"  # Legacy/default target owner and factory operator
 ADDITIONAL_OWNER = "yama-books"  # Explicitly allowed only in schema v4
@@ -107,6 +107,11 @@ def parse_request(body: str) -> RequestData:
     return RequestData(repo_name=slug, app_name=title.strip(), description=desc.strip(), visibility=visibility, target_owner=ADDITIONAL_OWNER if schema == 4 else OWNER)
 
 
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, *args):
+        return None
+
+
 def request_api(token: str, method: str, path: str, payload: dict | None = None):
     req = Request(
         BASE + path,
@@ -122,13 +127,13 @@ def request_api(token: str, method: str, path: str, payload: dict | None = None)
     if payload is not None:
         req.add_header("Content-Type", "application/json")
     try:
-        with urlopen(req, timeout=20) as response:
+        with build_opener(NoRedirect()).open(req, timeout=20) as response:
             return response.status, json.load(response)
     except HTTPError as exc:
         if exc.code == 404 and method == "GET":
             return 404, None
-        raise FactoryError(f"GitHub API rejected {method} {path}: HTTP {exc.code}.") from exc
-    except (URLError, TimeoutError) as exc:
+        raise FactoryError(f"GitHub API rejected {method}: HTTP {exc.code}.") from exc
+    except (URLError, TimeoutError, ValueError) as exc:
         raise FactoryError("GitHub API connection failed. Repository creation was not confirmed.") from exc
 
 
@@ -171,7 +176,7 @@ def ensure_approval_lock(data: RequestData, issue_number: int, issue_token: str)
     if status != 200:
         raise FactoryError("Cannot read approval records; no repository will be created.")
     if inspect(comments):
-        return
+        raise FactoryError("未送信。既存の承認記録があります。作成先を確認し、再実行しないでください。")
     status, _ = request_api(
         issue_token, "POST", path,
         {"body": expected + "\nApproved slug is frozen for this Issue. Modify through a new request only."}
@@ -183,7 +188,44 @@ def ensure_approval_lock(data: RequestData, issue_number: int, issue_token: str)
         raise FactoryError("Approval lock readback failed; repository creation aborted.")
 
 
-def create_repository(data: RequestData, issue_number: int, token: str) -> tuple[str, bool]:
+def verify_approval(event, issue_number, token):
+    snapshot = event["issue"]
+    if (os.environ.get("GITHUB_RUN_ATTEMPT") != "1"
+            or os.environ.get("GITHUB_EVENT_NAME") != "issues"
+            or os.environ.get("GITHUB_REPOSITORY") != FACTORY_REPOSITORY
+            or os.environ.get("GITHUB_ACTOR") != OWNER
+            or os.environ.get("GITHUB_TRIGGERING_ACTOR") != OWNER
+            or event["action"] != "labeled" or event["sender"]["login"] != OWNER
+            or event["label"]["name"] != "factory-approved"
+            or snapshot["number"] != issue_number or not token
+            or snapshot["body"] != os.environ["APP_FACTORY_ISSUE_BODY"]):
+        raise FactoryError("未送信。本人の新しい承認イベントが必要です。")
+    status, live = request_api(token, "GET", f"/repos/{FACTORY_REPOSITORY}/issues/{issue_number}")
+    if (status != 200 or not isinstance(live, dict) or "pull_request" in live
+            or live["state"] != "open" or live["user"]["login"] != OWNER
+            or snapshot["user"]["login"] != OWNER
+            or any(live[k] != snapshot[k] for k in ("id", "number", "title", "body"))
+            or not any(label["name"] == "factory-approved" for label in live["labels"])):
+        raise FactoryError("未送信。申請が変更・終了されたか、承認が取り消されました。")
+
+
+def execute_approved(data, issue_number):
+    issue_token = os.environ.get("APP_FACTORY_ISSUE_TOKEN", "")
+    token = os.environ.get("APP_FACTORY_REPO_CREATOR", "")
+    with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as source:
+        event = json.load(source)
+
+    def check():
+        verify_approval(event, issue_number, issue_token)
+
+    check()
+    if not token:
+        raise FactoryError("未送信。作成用資格情報を確認してください。")
+    ensure_approval_lock(data, issue_number, issue_token)
+    return create_repository(data, issue_number, token, before_post=check)
+
+
+def create_repository(data: RequestData, issue_number: int, token: str, *, before_post) -> tuple[str, bool]:
     if type(issue_number) is not int or not 1 <= issue_number <= 10_000_000:
         raise FactoryError("A positive source Issue number is required.")
     if not token:
@@ -215,14 +257,22 @@ def create_repository(data: RequestData, issue_number: int, token: str) -> tuple
         "has_wiki": False,
         "homepage": marker_url,
     }
-    created_status, new_repo = request_api(token, "POST", "/user/repos", payload)
-    if (
-        created_status != 201
-        or new_repo.get("full_name", "").lower() != f"{data.target_owner}/{data.repo_name}"
-        or new_repo.get("private") is not (data.visibility == "private")
-    ):
-        raise FactoryError("GitHub did not confirm the requested repository visibility and owner.")
-    return new_repo["html_url"], True
+    before_post()
+    try:
+        created_status, new_repo = request_api(token, "POST", "/user/repos", payload)
+        def matches(repo):
+            return (isinstance(repo, dict) and type(repo.get("id")) is int
+                    and repo["id"] > 0 and repo.get("full_name", "").lower() == f"{data.target_owner}/{data.repo_name}"
+                    and repo.get("private") is (data.visibility == "private"))
+        if created_status != 201 or not matches(new_repo):
+            raise FactoryError("Invalid creation response")
+        status, confirmed = request_api(token, "GET", f"/repos/{data.target_owner}/{data.repo_name}")
+        if status != 200 or not matches(confirmed) or confirmed["id"] != new_repo["id"]:
+            raise FactoryError("Readback mismatch")
+    except (FactoryError, AttributeError, TypeError, KeyError):
+        raise FactoryError("成否不明。再実行せず、作成先の所有者と公開範囲を確認してください (visibility)。") from None
+    print("作成と再取得を確認しました。結果の記録に失敗しても再作成しないでください。")
+    return f"https://github.com/{data.target_owner}/{data.repo_name}", True
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -235,10 +285,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.issue < 1:
             raise FactoryError("Issue number must be positive.")
         if args.execute:
-            ensure_approval_lock(data, args.issue, os.environ.get("APP_FACTORY_ISSUE_TOKEN", ""))
-            repo_url, created = create_repository(
-                data, args.issue, os.environ.get("APP_FACTORY_REPO_CREATOR", "")
-            )
+            repo_url, created = execute_approved(data, args.issue)
             result = {"status": "created" if created else "already-created", "repo_url": repo_url}
         else:
             result = {"status": "validated-only", "repo_name": data.repo_name, "visibility": data.visibility, "target_owner": data.target_owner}
@@ -255,6 +302,9 @@ def main(argv: list[str] | None = None) -> int:
                 else:
                     f.write(f"target_owner={data.target_owner}\n")
         return 0
+    except (KeyError, ValueError, TypeError, OSError, AttributeError):
+        print("申請または実行記録を確認できません。再実行せず作成先を確認してください。", file=sys.stderr)
+        return 2
     except FactoryError as exc:
         # No untrusted Issue fields or response bodies in public workflow errors.
         print(f"App Factory: {exc}", file=sys.stderr)

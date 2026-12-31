@@ -19,6 +19,8 @@ jobs:
     if: >-
       github.repository == 'moyashimisosoup/app-factory' &&
       github.event.label.name == 'factory-approved' &&
+      github.run_attempt == 1 &&
+      github.triggering_actor == 'moyashimisosoup' &&
       github.actor == 'moyashimisosoup' &&
       github.event.sender.login == 'moyashimisosoup' &&
       github.event.issue.user.login == 'moyashimisosoup'
@@ -26,6 +28,8 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Preflight offline safety tests (no secret required)
         run: python3 -m unittest discover -s scripts -p 'test_*.py' -v
@@ -68,11 +72,14 @@ jobs:
             *) echo "Unrecognized destination visibility"; exit 1 ;;
           esac
           if [ "$RESULT_STATUS" = "created" ]; then
-            note="A $kind repository was created successfully."
+            note="作成と再取得を確認しました（$kind）。本人の非公開台帳にIDを記録してください。"
           elif [ "$RESULT_STATUS" = "already-created" ]; then
-            note="The previously-created $kind repository was confirmed (safe retry)."
+            note="既存の作成先を確認しました（$kind）。新規作成はしていません。"
           else
             echo "Unrecognized result"; exit 1
           fi
           note="$note"$'\n\n'"The destination URL is intentionally not published in this public Issue or public Actions logs. To initialize the repository, find it in your authenticated GitHub repositories and verify its visibility, then add the starter files and register a public-safe entry in Session Deck. No web page was published."
-          gh issue comment "$ISSUE_NUMBER" --body "$note"
+          if ! gh issue comment "$ISSUE_NUMBER" --body "$note"; then
+            echo "::error::作成先を確認済みです。記録だけが失敗しました。再作成せず非公開台帳に記録してください。"
+            exit 1
+          fi
