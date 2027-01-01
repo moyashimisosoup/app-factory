@@ -133,3 +133,120 @@ raise SystemExit(1)
         core.apply(self.root,p,m,z,trusted_manifest_sha256=d,confirm=True,health=lambda _:True)
         self.assertEqual(self.active(),b"0.2.0")
         self.assertEqual(self.canary.read_bytes(),b"keep")
+
+    def test_explicit_recovery_upgrade_preserves_healthy_previous(self):
+        self.apply("0.1.0");self.apply("0.2.0")
+        damaged=self.root/"versions/0.2.0"/self.p["exe"]
+        damaged.write_bytes(b"broken")
+        with self.assertRaises(w.ValidationError):
+            self.apply("0.3.0")
+        p,m,z,d=self.pkg("0.3.0")
+        with self.assertRaisesRegex(w.ValidationError,"Health"):
+            core.apply(self.root,p,m,z,trusted_manifest_sha256=d,confirm=True,
+                       health=lambda _:False,recovery_upgrade=True)
+        with self.assertRaises(w.ValidationError):
+            self.active()
+        core.recover(self.root,p,confirm=True,recovery_upgrade=True)
+        state=core.apply(self.root,p,m,z,trusted_manifest_sha256=d,confirm=True,
+                         health=lambda _:True,recovery_upgrade=True)
+        self.assertEqual(state["previous"],"0.1.0")
+        self.assertEqual(state["high_water"],"0.3.0")
+        self.assertEqual(damaged.read_bytes(),b"broken")
+        self.assertEqual(self.active(),b"0.3.0")
+        core.rollback(self.root,p,confirm=True)
+        self.assertEqual(self.active(),b"0.1.0")
+        self.assertEqual(self.canary.read_bytes(),b"keep")
+
+    def test_recovery_upgrade_refuses_unknown_or_missing_receipt(self):
+        self.apply("0.1.0")
+        folder=self.root/"versions/0.1.0"
+        unknown=folder/"unknown.dll"
+        unknown.write_bytes(b"keep")
+        p,m,z,d=self.pkg("0.2.0")
+        def apply():
+            return core.apply(self.root,p,m,z,trusted_manifest_sha256=d,confirm=True,
+                              health=lambda _:True,recovery_upgrade=True)
+        with self.assertRaisesRegex(w.ValidationError,"Unknown"):
+            apply()
+        self.assertEqual(unknown.read_bytes(),b"keep")
+        unknown.unlink()
+        (folder/"receipt.json").unlink()
+        with self.assertRaises(OSError):
+            apply()
+        self.assertIsNone(core.state_read(self.root,p)["pending"])
+
+    def test_recovery_upgrade_without_healthy_previous(self):
+        self.apply("0.1.0")
+        (self.root/"versions/0.1.0"/self.p["exe"]).unlink()
+        p,m,z,d=self.pkg("0.2.0")
+        state=core.apply(self.root,p,m,z,trusted_manifest_sha256=d,confirm=True,
+                         health=lambda _:True,recovery_upgrade=True)
+        self.assertIsNone(state["previous"])
+        self.assertEqual(self.active(),b"0.2.0")
+        with self.assertRaises(w.ValidationError):
+            core.rollback(self.root,p,confirm=True)
+
+    def test_mirrored_state_explicit_repair_and_high_water(self):
+        self.root=core.initialize(self.base/"mirrored",self.p,mirrored=True)
+        self.apply("0.1.0");self.apply("0.2.0")
+        core.rollback(self.root,self.p,confirm=True)
+        state=core.state_read(self.root,self.p)
+        (self.root/core.STATE).write_bytes(b"corrupt json")
+        with self.assertRaises(ValueError): self.active()
+        with self.assertRaises(w.ValidationError): core.recover_state(self.root,self.p)
+        self.assertEqual(core.recover_state(self.root,self.p,confirm=True),state)
+        self.assertEqual(self.active(),b"0.1.0")
+        (self.root/core.STATE).unlink()
+        self.assertEqual(core.recover_state(self.root,self.p,confirm=True),state)
+        self.assertEqual(state["high_water"],"0.2.0")
+        with self.assertRaisesRegex(w.ValidationError,"high-water"): self.apply("0.1.5")
+
+    def test_mirror_crash_after_new_version_recorded(self):
+        self.root=core.initialize(self.base/"mirrored",self.p,mirrored=True)
+        self.apply("0.1.0")
+        original=core.atomic_json
+        def interrupted(path,obj):
+            if path.name==core.STATE and obj.get("active")=="0.2.0" and obj.get("pending") is None:
+                raise OSError("interrupted between mirror and primary")
+            original(path,obj)
+        with patch.object(core,"atomic_json",side_effect=interrupted),self.assertRaises(OSError):
+            self.apply("0.2.0")
+        with self.assertRaisesRegex(w.ValidationError,"disagree"): self.active()
+        state=core.recover_state(self.root,self.p,confirm=True)
+        self.assertEqual(state["high_water"],"0.2.0")
+        self.assertEqual(state["previous"],"0.1.0")
+        self.assertEqual(self.active(),b"0.2.0")
+
+    def test_stale_or_missing_mirror_refused(self):
+        self.root=core.initialize(self.base/"mirrored",self.p,mirrored=True)
+        self.apply("0.1.0")
+        old=(self.root/core.STATE_MIRROR).read_bytes()
+        self.apply("0.2.0")
+        (self.root/core.STATE_MIRROR).write_bytes(old)
+        with self.assertRaisesRegex(w.ValidationError,"lower"):
+            core.recover_state(self.root,self.p,confirm=True)
+        (self.root/core.STATE).unlink()
+        with self.assertRaisesRegex(w.ValidationError,"exceeds"):
+            core.recover_state(self.root,self.p,confirm=True)
+        self.assertFalse((self.root/core.STATE).exists())
+        (self.root/core.STATE_MIRROR).unlink()
+        with self.assertRaisesRegex(w.ValidationError,"Incomplete"):
+            core.recover_state(self.root,self.p,confirm=True)
+        (self.root/core.MIRROR_MARKER).unlink()
+        with self.assertRaisesRegex(w.ValidationError,"Incomplete"):
+            core.recover_state(self.root,self.p,confirm=True)
+
+    def test_legacy_root_state_recovery_refused(self):
+        self.apply("0.1.0")
+        with self.assertRaisesRegex(w.ValidationError,"No recorded"):
+            core.recover_state(self.root,self.p,confirm=True)
+
+    def test_mirror_required_even_if_both_recovery_files_disappear(self):
+        self.root=core.initialize(self.base/"mirrored",self.p,mirrored=True)
+        self.apply("0.1.0")
+        self.assertNotEqual(w.read_json(self.root/core.MARKER),core.identity(self.p))
+        (self.root/core.STATE_MIRROR).unlink()
+        (self.root/core.MIRROR_MARKER).unlink()
+        with self.assertRaisesRegex(w.ValidationError,"Incomplete"):
+            self.active()
+        self.assertEqual((self.root/"versions/0.1.0"/self.p["exe"]).read_bytes(),b"0.1.0")

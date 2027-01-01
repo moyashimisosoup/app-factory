@@ -30,6 +30,13 @@ def render(profile, output, *, build_root=None, allowlist=None, bootstrap_sha256
         lines.append('Source: "{#PublishDir}\\'+source+'"; DestDir: "'+dest+'"; Flags: ignoreversion')
     fields["FILES"]="\n".join(lines)
     fields["VERSION_COMMAS"]=profile["version"].replace(".",",")
+    fields["UNINSTALL_RECEIPT_REGISTRY"]=""
+    fields["UNINSTALL_RECEIPT_CODE"]=""
+    fields["UNINSTALL_RECEIPT_VARS"]=""
+    if "af-runtime-receipt.json" in names:
+        fields["UNINSTALL_RECEIPT_VARS"]=", UninstallExe, UninstallData, UninstallMsg, MsgDigest"
+        fields["UNINSTALL_RECEIPT_REGISTRY"]="Root: HKCU; Subkey: \"Software\\AppFactoryApps\\@@APP_ID@@\"; ValueType: string; ValueName: \"AFUninstallPath\"; ValueData: \"\"; Flags: uninsdeletevalue\nRoot: HKCU; Subkey: \"Software\\AppFactoryApps\\@@APP_ID@@\"; ValueType: string; ValueName: \"AFUninstallExeSha256\"; ValueData: \"\"; Flags: uninsdeletevalue\nRoot: HKCU; Subkey: \"Software\\AppFactoryApps\\@@APP_ID@@\"; ValueType: string; ValueName: \"AFUninstallDataSha256\"; ValueData: \"\"; Flags: uninsdeletevalue\nRoot: HKCU; Subkey: \"Software\\AppFactoryApps\\@@APP_ID@@\"; ValueType: string; ValueName: \"AFUninstallMsgSha256\"; ValueData: \"\"; Flags: uninsdeletevalue".replace("@@APP_ID@@",profile["app_id"])+"\n"
+        fields["UNINSTALL_RECEIPT_CODE"]="\n  if CurStep=ssDone then begin\n    try\n      UninstallExe := ExpandConstant('{uninstallexe}');\n      UninstallData := ChangeFileExt(UninstallExe,'.dat');\n      UninstallMsg := ChangeFileExt(UninstallExe,'.msg');\n      MsgDigest := '';\n      if FileExists(UninstallMsg) then MsgDigest := Lowercase(GetSHA256OfFile(UninstallMsg));\n      if FileExists(UninstallExe) and FileExists(UninstallData) then begin\n        if not RegWriteStringValue(HKCU,'Software\\AppFactoryApps\\@@APP_ID@@','AFUninstallExeSha256',Lowercase(GetSHA256OfFile(UninstallExe))) then Exit;\n        if not RegWriteStringValue(HKCU,'Software\\AppFactoryApps\\@@APP_ID@@','AFUninstallDataSha256',Lowercase(GetSHA256OfFile(UninstallData))) then Exit;\n        if not RegWriteStringValue(HKCU,'Software\\AppFactoryApps\\@@APP_ID@@','AFUninstallMsgSha256',MsgDigest) then Exit;\n        if not RegWriteStringValue(HKCU,'Software\\AppFactoryApps\\@@APP_ID@@','AFUninstallPath',UninstallExe) then Exit;\n      end;\n    except\n      Log('Independent uninstall receipt unavailable; standard uninstall remains available.');\n    end;\n  end;".replace("@@APP_ID@@",profile["app_id"])
     fields["BOOTSTRAP_CODE"]=""
     if bootstrap_sha256 is not None:
         required={"af-update-worker.exe","app-dist.json","initial/manifest.json","initial/"+profile["app_id"]+"-update.zip"}
@@ -42,9 +49,17 @@ def render(profile, output, *, build_root=None, allowlist=None, bootstrap_sha256
         m=core.manifest_from_trust(root/"initial/manifest.json",bootstrap_sha256)
         w.inspect_package(app,m,root/"initial"/(profile["app_id"]+"-update.zip"),"0.0.0")
         args='--profile "{app}\\app-dist.json" --managed-root "{localappdata}\\'+profile["app_id"]+'\\managed" bootstrap --manifest "{app}\\initial\\manifest.json" --archive "{app}\\initial\\'+profile["app_id"]+'-update.zip" --trusted-manifest-sha256 '+bootstrap_sha256+' --confirm'
+        if "af-runtime-receipt.json" in names: args+=" --state-recovery"
         fields["BOOTSTRAP_CODE"]="  if CurStep=ssPostInstall then begin\n    if not Exec(ExpandConstant('{app}\\af-update-worker.exe'), ExpandConstant('"+args+"'), ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, BootstrapExit) then RaiseException('Bootstrap could not start. Existing data retained.');\n    if BootstrapExit<>0 then RaiseException('Bootstrap failed. Existing data retained; inspect recovery status.');\n  end;"
     template=(Path(__file__).resolve().parents[1]/"templates/windows-distribution/fixture.iss.tpl").read_text(encoding="utf-8")
     for k,v in fields.items(): template=template.replace("@@"+k+"@@",v)
+    if "af-runtime-receipt.json" in names:
+        # The unified entry supports only the standard registered location.
+        template=template.replace("DisableDirPage=no","DisableDirPage=yes")
+        old="  if not InTree(P,ExpandConstant('{localappdata}\\Programs')) then Exit;"
+        new="  if P<>Canon(ExpandConstant('{localappdata}\\Programs\\"+profile["app_id"]+"')) then Exit;"
+        w.need(template.count(old)==1,"Default-path gate template changed; review required.")
+        template=template.replace(old,new,1)
     w.need("@@" not in template,"Unresolved placeholder.")
     with output.open("x",encoding="utf-8-sig") as out: out.write(template)
     return output
