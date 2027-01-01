@@ -1,0 +1,28 @@
+{
+  "version": "0.1",
+  "scope": "Owner-directed, read-only temporary checkout; synthetic evaluation only; no distribution or app modification.",
+  "boundary_blob": "92e69c8dc360e9097bdca7c140ac2fc505a1263e",
+  "apps": {
+    "weather": {
+      "repository": "moyashimisosoup/weather-wellness-checker",
+      "commit": "ad9de1ce855fe306016a6dfd891afb67107c0776",
+      "files": {
+        "evaluation/ai-bridge.mjs": "c668f7706f1c7c19b34080fc928f6ea3a472b411",
+        "src/model.mjs": "eec5cd9078407e9929408118a47cf0b4ca1b9feb",
+        "src/analysis-quality.mjs": "f00967bcefef846d6f18fb06b920641c6324e8a8",
+        "evaluation/example-draft.synthetic.json": "42f74e53770465ade7d3a77ec587a5fef2533478",
+        "evaluation/lexical-vectors.synthetic.json": "abd6af1686d5183908de122faa463c52bd49b887"
+      }
+    },
+    "timer": {
+      "repository": "moyashimisosoup/time-estimate-checker",
+      "commit": "bdf8355aa3e392f64a327c8bb068fc91948973da",
+      "files": {
+        "evaluation/ai-bridge.mjs": "76723fad6bccd81d7a13ebaceff879e606e0a516",
+        "index.html": "f94574351b5d4222ce0e8726955f2ed4c73942bd",
+        "evaluation/example-draft.synthetic.json": "bf4655016ccc2fc8852caca9f9531d3a72f6e575",
+        "evaluation/lexical-vectors.synthetic.json": "abd6af1686d5183908de122faa463c52bd49b887"
+      }
+    }
+  }
+}

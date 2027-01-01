@@ -1,0 +1,39 @@
+name: AI Bridge portability (synthetic)
+on:
+  pull_request:
+    paths:
+      - 'evaluation/ai-bridge/**'
+      - '.github/workflows/ai-bridge-portability.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'evaluation/ai-bridge/**'
+      - '.github/workflows/ai-bridge-portability.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  pinned-readonly:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: moyashimisosoup/weather-wellness-checker
+          ref: ad9de1ce855fe306016a6dfd891afb67107c0776
+          path: .ai-bridge-eval/weather
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: moyashimisosoup/time-estimate-checker
+          ref: bdf8355aa3e392f64a327c8bb068fc91948973da
+          path: .ai-bridge-eval/timer
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Compare pinned original and shared-module substitution
+        run: node --test evaluation/ai-bridge/portability.test.mjs
